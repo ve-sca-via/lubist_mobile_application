@@ -8,13 +8,11 @@ import {
   Image,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ClientStackParamList } from '@/navigation/navigation.types';
@@ -34,11 +32,6 @@ import {
 
 const productFallback = require('@/assets/catalog/loreal.png');
 
-const offers = [
-  { id: 'o1', title: 'Flat 10% OFF', subtitle: 'On all services with online payment.' },
-  { id: 'o2', title: 'Flat 10% OFF', subtitle: 'On all services with online payment.' },
-];
-
 const colors = {
   bg: '#FFFAF5',
   white: '#FFFFFF',
@@ -53,8 +46,6 @@ const colors = {
   strike: '#9E9E9E',
   sale: '#111827',
   discount: '#27AE60',
-  offerBorder: 'rgba(248, 158, 7, 0.2)',
-  offerTitle: '#2C2C2C',
   card: '#FFF6EC',
 };
 
@@ -150,7 +141,7 @@ export function ProductCatalogScreen() {
         </Pressable>
       </View>
 
-      {/* Up to 50 products: virtualized 3-column grid; offers + heading are the header. */}
+      {/* Up to 50 products: virtualized 3-column grid; the heading is the header. */}
       <FlatList
         data={showGrid ? products : EMPTY_PRODUCTS}
         keyExtractor={productKey}
@@ -165,29 +156,6 @@ export function ProductCatalogScreen() {
         removeClippedSubviews={Platform.OS === 'android'}
         ListHeaderComponent={
           <>
-            <Text style={styles.sectionTitle}>CURRENT OFFERS</Text>
-            <ScrollView
-              contentContainerStyle={styles.offersRow}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-            >
-              {offers.map((offer) => (
-                <LinearGradient
-                  key={offer.id}
-                  colors={[colors.card, '#FCEBDC']}
-                  end={{ x: 0.2, y: 1 }}
-                  start={{ x: 0, y: 0 }}
-                  style={styles.offerCard}
-                >
-                  <View style={styles.offerTopRow}>
-                    <Ionicons color={colors.gold} name="pricetag" size={14} />
-                    <Text style={styles.offerTitle}>{offer.title}</Text>
-                  </View>
-                  <Text style={styles.offerSubtitle}>{offer.subtitle}</Text>
-                </LinearGradient>
-              ))}
-            </ScrollView>
-
             <Text style={[styles.sectionTitle, styles.productsHeading]}>OUR PRODUCTS</Text>
             {showGrid ? <View style={styles.gridTop} /> : null}
           </>
@@ -352,35 +320,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     letterSpacing: 1.1,
     paddingHorizontal: 20,
-  },
-  offersRow: {
-    gap: 16,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
-  offerCard: {
-    borderColor: colors.offerBorder,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 6,
-    padding: 12,
-    width: 220,
-  },
-  offerTopRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-  },
-  offerTitle: {
-    color: colors.offerTitle,
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12,
-  },
-  offerSubtitle: {
-    color: colors.text,
-    fontFamily: 'Inter_300Light',
-    fontSize: 10,
-    lineHeight: 14.4,
   },
   productsHeading: {
     marginTop: 28,

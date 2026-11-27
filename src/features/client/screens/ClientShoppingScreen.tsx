@@ -2,7 +2,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -46,8 +45,6 @@ const colors = {
   border: '#E7D7C9',
   tan: '#F0E0D1',
   cardCream: '#FFF6EC',
-  offerBorder: 'rgba(248, 158, 7, 0.2)',
-  offerDark: '#2C2C2C',
   cardBorder: '#F3F4F6',
   size: '#9CA3AF',
   strike: '#9E9E9E',
@@ -64,11 +61,6 @@ const CATEGORY_IMAGES: Record<string, number> = {
 };
 
 const productFallback = loreal;
-
-const offers = [
-  { id: 'o1', title: 'Flat 10% OFF', subtitle: 'On all products with online payment.' },
-  { id: 'o2', title: 'Buy 2 Get 1', subtitle: 'On select haircare essentials.' },
-];
 
 type ShoppingNavigation = BottomTabNavigationProp<ClientTabParamList>;
 
@@ -170,31 +162,6 @@ export function ClientShoppingScreen() {
             })}
           </ScrollView>
         )}
-
-        <Text style={[styles.sectionTitle, styles.sectionSpaced]}>CURRENT OFFERS</Text>
-        <ScrollView
-          contentContainerStyle={styles.offersRow}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-        >
-          {offers.map((offer) => (
-            <LinearGradient
-              key={offer.id}
-              colors={[colors.cardCream, '#FCEBDC']}
-              end={{ x: 0.2, y: 1 }}
-              start={{ x: 0, y: 0 }}
-              style={styles.offerCard}
-            >
-              <View style={styles.offerTopRow}>
-                <View style={styles.offerIcon}>
-                  <Ionicons color={colors.gold} name="pricetag" size={14} />
-                </View>
-                <Text style={styles.offerTitle}>{offer.title}</Text>
-              </View>
-              <Text style={styles.offerSubtitle}>{offer.subtitle}</Text>
-            </LinearGradient>
-          ))}
-        </ScrollView>
 
         <View style={[styles.sectionHeaderRow, styles.sectionSpaced]}>
           <Text style={styles.sectionTitle}>TRENDING NOW</Text>
@@ -404,46 +371,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: 'Inter_500Medium',
     fontSize: 14,
-  },
-  offersRow: {
-    gap: 12,
-    marginTop: 14,
-    paddingRight: 8,
-  },
-  offerCard: {
-    borderColor: colors.offerBorder,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 8,
-    justifyContent: 'center',
-    minHeight: 52,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    width: 220,
-  },
-  offerTopRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-  },
-  offerIcon: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: 8,
-    height: 24,
-    justifyContent: 'center',
-    width: 24,
-  },
-  offerTitle: {
-    color: colors.offerDark,
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 12,
-  },
-  offerSubtitle: {
-    color: colors.text,
-    fontFamily: 'Inter_300Light',
-    fontSize: 10,
-    lineHeight: 14.4,
   },
   grid: {
     flexDirection: 'row',
