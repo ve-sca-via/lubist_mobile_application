@@ -18,7 +18,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PARTNER_ROLES, wrongAppMessageForRole } from '@/app/config/clientApp';
 import type { AuthStackParamList } from '@/navigation/navigation.types';
+import { appGate } from '@/services/appGate/appGateStore';
 import { useAuth } from '@/store/AuthContext';
 import { isHandledGlobally } from '@/services/api/client';
 import {
@@ -117,6 +119,15 @@ export function OtpVerifyScreen() {
         { phone, otp: code, verification_id: activeVerificationId },
         {
           onSuccess: (data) => {
+            // Phone login is open to customers AND business buyers on the
+            // backend. A buyer has no screens here, so signing them in used to
+            // drop them silently back on the login screen. Show the wrong-app
+            // gate instead and never store the session.
+            const role = data.user?.user_role || data.user?.role || 'customer';
+            if (PARTNER_ROLES.includes(role)) {
+              appGate.showWrongApp('other_app', wrongAppMessageForRole(role));
+              return;
+            }
             signIn(data.user || { role: 'client' }, {
               access_token: data.access_token,
               refresh_token: data.refresh_token

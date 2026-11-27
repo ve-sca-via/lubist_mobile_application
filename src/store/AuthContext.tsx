@@ -1,6 +1,7 @@
 import { PropsWithChildren, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { PARTNER_ROLES } from '@/app/config/clientApp';
 import { AppRole } from '@/navigation/navigation.types';
 import { getUser, setTokens, setUser, clearAuth } from '@/services/storage/tokenStorage';
 import { setOnAuthExpired } from '@/services/api/client';
@@ -9,7 +10,10 @@ import { setOnAuthExpired } from '@/services/api/client';
 // That module now lives in the standalone vendor app, so a stored vendor session
 // has no stack to land on. Drop it on restore instead of leaving live tokens in
 // SecureStore behind a login screen the vendor can no longer get past.
-const RETIRED_ROLES = ['vendor'];
+// Business buyers (regular_buyer) never had screens here either; a buyer who
+// signed in by phone before the OTP screen checked roles left the same dead
+// session behind.
+const RETIRED_ROLES = PARTNER_ROLES;
 
 type AuthContextValue = {
   isAuthenticated: boolean;

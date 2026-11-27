@@ -85,3 +85,21 @@ export const WRONG_APP_COPY = {
   // something else (e.g. its business-buyer wording) that text is shown instead.
   serverMessage: 'Salon partner accounts use the Lubist Partner app.',
 };
+
+/**
+ * Business accounts that sign in successfully but have no home in this app:
+ * salon partners (`vendor`) and business buyers (`regular_buyer`). Both belong
+ * in Lubist Partner. The login screens show the wrong-app gate for them instead
+ * of signing in, and AuthContext drops a stored session for them on restore.
+ */
+export const PARTNER_ROLES = ['vendor', 'regular_buyer'];
+
+/** Gate body for a business buyer (the default WRONG_APP_COPY.body says "salon partner"). */
+export const BUYER_WRONG_APP_BODY = PARTNER_APP_NOT_PUBLISHED
+  ? 'This is a business buyer account. The Lubist Partner app is coming soon to Google Play - until then, shop and order on the Lubist website.'
+  : 'This is a business buyer account. Please use the Lubist Partner app to shop and order.';
+
+/** The wrong-app gate message for a business role, or null for the default copy. */
+export function wrongAppMessageForRole(role: string): string | null {
+  return role === 'regular_buyer' ? BUYER_WRONG_APP_BODY : null;
+}

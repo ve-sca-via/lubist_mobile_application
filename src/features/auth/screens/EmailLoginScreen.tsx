@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PARTNER_ROLES, wrongAppMessageForRole } from '@/app/config/clientApp';
 import { env } from '@/app/config/env';
 import type { AuthStackParamList } from '@/navigation/navigation.types';
 import { useAuth } from '@/store/AuthContext';
@@ -80,9 +81,9 @@ export function EmailLoginScreen() {
           if (!ALLOWED_ROLES.includes(role)) {
             // Returning without signIn leaves nothing behind - signIn is what
             // writes the tokens to SecureStore, so the session is simply dropped.
-            if (role === 'vendor') {
+            if (PARTNER_ROLES.includes(role)) {
               // Same screen the backend's 403 USE_PARTNER_APP opens (AppGate).
-              appGate.showWrongApp('other_app', null);
+              appGate.showWrongApp('other_app', wrongAppMessageForRole(role));
               return;
             }
             const portal = env.webBaseUrl.replace(/^https?:\/\//, '');
