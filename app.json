@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lubist Mobile",
     "slug": "lubist-mobile-application",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
@@ -34,7 +34,8 @@
       ],
       "runtimeVersion": {
         "policy": "appVersion"
-      }
+      },
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",
@@ -53,6 +54,14 @@
         "expo-image-picker",
         {
           "photosPermission": "Lubist uses your photos to upload salon images and documents."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#F89E07",
+          "defaultChannel": "offers"
         }
       ]
     ],

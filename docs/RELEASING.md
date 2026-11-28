@@ -3,7 +3,7 @@ title: Releasing the customer app (OTA, builds, Play Store)
 area: mobile
 type: runbook
 status: current
-updated: 2026-11-12
+updated: 2026-11-29
 read_when: Shipping any customer-app change — deciding OTA vs new build, building for Play, bumping versions, testing on the preview lane, rolling back, or shipping the one-time vendor-module removal (Partner app must be live first).
 related:
   - lubist_mobile_application/docs/API_CONTRACT.md
@@ -42,7 +42,7 @@ Rule of thumb: if `expo install` touched a package or you edited native config i
 | EAS project | owner `vescavias-team`, slug `lubist-mobile-application`, id `622b3d86-7342-4fb8-adfd-08ddc7d7430e` |
 | Keystore | EAS-managed. **Never lose it** — Play ties the app to it forever. Back up with `eas credentials`. Log the CLI into the account that owns the project (`eas whoami`) |
 | Version code | `appVersionSource: "local"` — `android.versionCode` lives in `app.json` and `autoIncrement` bumps it on store builds. **Commit the bump.** Play rejects any code ≤ the last one it saw |
-| OTA compatibility | `runtimeVersion` policy `appVersion` → runtime = `expo.version` (`1.0.0`) |
+| OTA compatibility | `runtimeVersion` policy `appVersion` → runtime = `expo.version` (`1.0.0` on Play; `1.1.0` from the push-notifications release) |
 
 ## Build profiles & lanes (`eas.json`)
 
@@ -84,6 +84,30 @@ for `1.0.0` will not reach a `1.0.1` build.
 5. If old builds must stop working (breaking API change), raise
    `customer_app_android_min_version` in `system_config` **after** the new build is live —
    see [CLIENT_APPS_AND_VERSIONING.md](../../backend/docs/CLIENT_APPS_AND_VERSIONING.md).
+
+## One-time: the push-notifications release (1.1.0)
+
+This release adds `expo-notifications` (native), so it is a Play update, and it starts the
+`1.1.0` runtime.
+
+**Before the build**
+1. Firebase: a **Lubist** project with the Android app `com.lubist.mobile` → download
+   `google-services.json` to the repo root and **commit it** (client config, not a secret).
+   The build fails without it (`app.json` → `android.googleServicesFile`).
+2. In that project, Service accounts → generate a key → upload it to EAS:
+   expo.dev → `lubist-mobile-application` → Credentials → Android → FCM V1 (or
+   `eas credentials`). This file **is** a secret; `.gitignore` blocks the usual names.
+3. Backend with migration `20261128000000` deployed to the lane you test against.
+
+**Test on preview first:** `npm run build:preview`, install, sign in, make a booking (the
+permission dialog appears on the confirmation screen), then send a test campaign to your
+account from the admin panel / `POST /notifications/admin/campaigns/{id}/test`. Check
+app open, backgrounded and killed; the tap lands on the target and the bell clears.
+
+**OTA during the switch-over:** after this merges, `npm run ota` publishes for `1.1.0`
+only. Users still on `1.0.0` receive nothing until they update from Play. A fix that must
+reach them is published from a `1.0.0` checkout (the last commit before this release),
+and must not include the push code — the native module isn't in their build.
 
 ## Vendor accounts: the Lubist Partner interim redirect
 

@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ClientStackParamList } from '@/navigation/navigation.types';
 import { useAuth } from '@/store/AuthContext';
 import { EmailVerificationBanner } from '@/features/client/components/EmailVerificationBanner';
+import { NotificationSettings } from '@/features/client/components/NotificationSettings';
 import {
   useGetUserProfile,
   useUpdateUserProfile,
@@ -423,6 +424,8 @@ export function ProfileScreen() {
                 </View>
                 <Ionicons color={colors.muted} name="chevron-forward" size={18} />
               </Pressable>
+
+              <NotificationSettings labelStyle={styles.sectionLabel} />
 
               <Text style={styles.sectionLabel}>Lubist</Text>
               {LUBIST_LINKS.map((link) => (

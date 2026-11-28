@@ -15,6 +15,9 @@ import { ProfileScreen } from '@/features/client/screens/ProfileScreen';
 import { MyReviewsScreen } from '@/features/client/screens/MyReviewsScreen';
 import { ClientOffersScreen } from '@/features/client/screens/ClientOffersScreen';
 import { WebPageScreen } from '@/features/client/screens/WebPageScreen';
+import { NotificationsScreen } from '@/features/client/screens/NotificationsScreen';
+import { usePushNotifications } from '@/services/notifications/usePushNotifications';
+import { useAuth } from '@/store/AuthContext';
 import { MyOrdersScreen } from '@/features/client/screens/MyOrdersScreen';
 import { OrderDetailScreen } from '@/features/client/screens/OrderDetailScreen';
 
@@ -23,6 +26,10 @@ import { ClientStackParamList } from './navigation.types';
 const Stack = createNativeStackNavigator<ClientStackParamList>();
 
 export function ClientStackNavigator() {
+  // Push registration + tap handling for the signed-in customer.
+  const { user } = useAuth();
+  usePushNotifications(!!user && !user.guest);
+
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen component={ClientNavigator} name="Tabs" />
@@ -42,6 +49,7 @@ export function ClientStackNavigator() {
       <Stack.Screen component={OrderDetailScreen} name="OrderDetail" />
       <Stack.Screen component={ClientOffersScreen} name="Offers" />
       <Stack.Screen component={WebPageScreen} name="WebPage" />
+      <Stack.Screen component={NotificationsScreen} name="Notifications" />
     </Stack.Navigator>
   );
 }

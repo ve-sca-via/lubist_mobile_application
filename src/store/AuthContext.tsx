@@ -5,6 +5,7 @@ import { PARTNER_ROLES } from '@/app/config/clientApp';
 import { AppRole } from '@/navigation/navigation.types';
 import { getUser, setTokens, setUser, clearAuth } from '@/services/storage/tokenStorage';
 import { setOnAuthExpired } from '@/services/api/client';
+import { unregisterForPush } from '@/services/notifications/pushService';
 
 // Builds up to and including 1.x let vendors log in and manage their salon here.
 // That module now lives in the standalone vendor app, so a stored vendor session
@@ -94,6 +95,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setRole(backendRole === 'customer' ? 'client' : backendRole);
       },
       signOut: async () => {
+        // While the session still exists, so the backend stops pushing to this phone.
+        // Capped so a bad connection can't leave the customer stuck on a sign-out spinner.
+        await Promise.race([unregisterForPush(), new Promise((resolve) => setTimeout(resolve, 3000))]);
         await clearAuth();
         queryClient.clear();
         setUserState(null);

@@ -171,6 +171,46 @@ export interface paths {
         patch: operations["update_coupon_api_v1_admin_coupons__coupon_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/inventory/{product_id}/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjust Stock
+         * @description Add or remove units with a reason. Returns the new stock balance.
+         */
+        post: operations["adjust_stock_api_v1_admin_inventory__product_id__adjust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/inventory/{product_id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Movements
+         * @description A product's stock history, newest first.
+         */
+        get: operations["list_movements_api_v1_admin_inventory__product_id__movements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/product-orders/": {
         parameters: {
             query?: never;
@@ -191,6 +231,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/product-orders/{order_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Order Events
+         * @description The order's timeline: admin status changes and delivery-partner updates.
+         */
+        get: operations["get_order_events_api_v1_admin_product_orders__order_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/product-orders/{order_id}/mark-refunded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Order Refunded
+         * @description Record that a cancelled, paid order was refunded in the Razorpay dashboard.
+         *     This does not move money; it only records that the refund was done.
+         */
+        post: operations["mark_order_refunded_api_v1_admin_product_orders__order_id__mark_refunded_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/product-orders/{order_id}/shipment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Order Shipment
+         * @description Set or correct courier / tracking details without changing the status.
+         */
+        patch: operations["update_order_shipment_api_v1_admin_product_orders__order_id__shipment_patch"];
+        trace?: never;
+    };
     "/api/v1/admin/product-orders/{order_id}/status": {
         parameters: {
             query?: never;
@@ -206,7 +307,12 @@ export interface paths {
         head?: never;
         /**
          * Update Order Status
-         * @description Update order status
+         * @description Move an order to its next status.
+         *
+         *     Allowed: pending→cancelled, paid→shipped/delivered/cancelled,
+         *     shipped→delivered/cancelled. `paid` is set only by the payment flow.
+         *     Cancelling a paid order returns its units to stock (unless `restock` is
+         *     false) but does not refund — `refund_required` says when to refund in Razorpay.
          */
         patch: operations["update_order_status_api_v1_admin_product_orders__order_id__status_patch"];
         trace?: never;
@@ -2135,6 +2241,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/admin/audience/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Audience
+         * @description How many customers match these filters, and how many of them a push would reach.
+         */
+        post: operations["preview_audience_api_v1_notifications_admin_audience_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/admin/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Campaigns */
+        get: operations["list_campaigns_api_v1_notifications_admin_campaigns_get"];
+        put?: never;
+        /** Create Campaign */
+        post: operations["create_campaign_api_v1_notifications_admin_campaigns_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/admin/campaigns/{campaign_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Campaign */
+        get: operations["get_campaign_api_v1_notifications_admin_campaigns__campaign_id__get"];
+        /** Update Campaign */
+        put: operations["update_campaign_api_v1_notifications_admin_campaigns__campaign_id__put"];
+        post?: never;
+        /** Delete Campaign */
+        delete: operations["delete_campaign_api_v1_notifications_admin_campaigns__campaign_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/admin/campaigns/{campaign_id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedule Campaign */
+        post: operations["schedule_campaign_api_v1_notifications_admin_campaigns__campaign_id__schedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/admin/campaigns/{campaign_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Campaign
+         * @description Send now. Returns 202 with status 'sending' once the campaign is claimed;
+         *     the inbox rows and pushes are written after the response. Poll the
+         *     campaign for 'sent' / 'failed' and the counts.
+         */
+        post: operations["send_campaign_api_v1_notifications_admin_campaigns__campaign_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/admin/campaigns/{campaign_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Send Campaign
+         * @description Push this campaign to one account's customer-app phones. Writes no inbox row.
+         */
+        post: operations["test_send_campaign_api_v1_notifications_admin_campaigns__campaign_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/admin/campaigns/{campaign_id}/unschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unschedule Campaign */
+        post: operations["unschedule_campaign_api_v1_notifications_admin_campaigns__campaign_id__unschedule_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/devices": {
         parameters: {
             query?: never;
@@ -2154,6 +2393,124 @@ export interface paths {
          * @description Remove a push token for the signed-in user (call before signing out).
          */
         delete: operations["unregister_device_api_v1_notifications_devices_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inbox
+         * @description The signed-in user's notifications, newest first, with the unread count.
+         */
+        get: operations["list_inbox_api_v1_notifications_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/inbox/{inbox_id}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Opened
+         * @description Call when the user taps the push or the inbox row. Also marks it read; counts once.
+         */
+        post: operations["mark_opened_api_v1_notifications_inbox__inbox_id__opened_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/inbox/{inbox_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Read
+         * @description Idempotent; `updated` is 0 if it was already read or isn't yours.
+         */
+        post: operations["mark_read_api_v1_notifications_inbox__inbox_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/inbox/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark All Read */
+        post: operations["mark_all_read_api_v1_notifications_inbox_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/inbox/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unread Count
+         * @description For the bell badge.
+         */
+        get: operations["unread_count_api_v1_notifications_inbox_unread_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Preferences */
+        get: operations["get_preferences_api_v1_notifications_preferences_get"];
+        /**
+         * Update Preferences
+         * @description The "Offers & promotions" switch. Booking/order notifications are unaffected.
+         */
+        put: operations["update_preferences_api_v1_notifications_preferences_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2526,6 +2883,10 @@ export interface paths {
          *     Only the fields present in the body are updated; a field sent as `null` is
          *     cleared, and one sent as `""` is treated as untouched.
          *     Auto-recalculates discount_percentage when price or discount_price changes.
+         *
+         *     `stock_quantity` here means "set the count to N": the difference is written
+         *     to the stock ledger as an `adjustment`. Prefer
+         *     `POST /admin/inventory/{product_id}/adjust` (restock / damaged with a note).
          */
         put: operations["update_product_api_v1_products__product_id__put"];
         post?: never;
@@ -3937,6 +4298,68 @@ export interface components {
             status: "pending" | "under_review" | "shortlisted" | "interview_scheduled" | "rejected" | "hired";
         };
         /**
+         * AudienceFilters
+         * @description Who receives a campaign. Every field is optional and all set fields are
+         *     ANDed; an empty filter means every active customer. Mirrors the keys read
+         *     by the `notification_audience` SQL function.
+         */
+        AudienceFilters: {
+            /** Age Max */
+            age_max?: number | null;
+            /** Age Min */
+            age_min?: number | null;
+            /** Booked Category Ids */
+            booked_category_ids?: string[] | null;
+            /** Booked Salon Ids */
+            booked_salon_ids?: string[] | null;
+            /** Booking Activity */
+            booking_activity?: ("any" | "never_booked" | "has_booked") | null;
+            /** Cities */
+            cities?: string[] | null;
+            /** Emails */
+            emails?: string[] | null;
+            /** Favorited Salon Ids */
+            favorited_salon_ids?: string[] | null;
+            /** Genders */
+            genders?: ("male" | "female" | "other")[] | null;
+            /** Has Cart Items */
+            has_cart_items?: boolean | null;
+            /** Has Product Orders */
+            has_product_orders?: boolean | null;
+            /**
+             * Inactive Days
+             * @description Last booking older than N days (customers who never booked don't match)
+             */
+            inactive_days?: number | null;
+            /**
+             * Phones
+             * @description 10-digit Indian mobiles or +91...
+             */
+            phones?: string[] | null;
+            /** Signed Up After */
+            signed_up_after?: string | null;
+            /** Signed Up Before */
+            signed_up_before?: string | null;
+            /** User Ids */
+            user_ids?: string[] | null;
+        };
+        /** AudiencePreview */
+        AudiencePreview: {
+            filters?: components["schemas"]["AudienceFilters"];
+        };
+        /** AudienceStatsResponse */
+        AudienceStatsResponse: {
+            /** Matched */
+            matched: number;
+            /** Reachable */
+            reachable: number;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /**
          * AvailableCouponResponse
          * @description A customer-discoverable coupon (the 'available offers' list).
          */
@@ -4584,6 +5007,111 @@ export interface components {
          */
         BusinessType: "salon" | "spa" | "clinic" | "unisex_salon" | "barber_shop" | "beauty_parlor" | "retail_shop" | "wholesale_buyer";
         /**
+         * CampaignCreate
+         * @description A new draft campaign. `{first_name}` and `{city}` are personalised per user.
+         */
+        CampaignCreate: {
+            action?: components["schemas"]["NotificationAction"];
+            /** Body */
+            body: string;
+            filters?: components["schemas"]["AudienceFilters"];
+            /** Image Url */
+            image_url?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** CampaignDeleteResponse */
+        CampaignDeleteResponse: {
+            /** Campaign Id */
+            campaign_id: string;
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /** CampaignListResponse */
+        CampaignListResponse: {
+            /** Campaigns */
+            campaigns: Record<string, never>[];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+            /** Total */
+            total: number;
+        };
+        /** CampaignResponse */
+        CampaignResponse: {
+            /** Campaign */
+            campaign: Record<string, never>;
+            /** Message */
+            message?: string | null;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /** CampaignSchedule */
+        CampaignSchedule: {
+            /**
+             * Scheduled At
+             * Format: date-time
+             * @description Timezone-aware; must be in the future and outside quiet hours
+             */
+            scheduled_at: string;
+        };
+        /**
+         * CampaignTestSend
+         * @description Push the campaign (personalised for this account) to one account's phones. No inbox row.
+         */
+        CampaignTestSend: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /** CampaignTestSendResponse */
+        CampaignTestSendResponse: {
+            /** Devices */
+            devices: number;
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /**
+         * CampaignUpdate
+         * @description Edit a draft or scheduled campaign (docs/PARTIAL_UPDATES.md).
+         *     Omitted or blank = untouched; `image_url: null` removes the image.
+         *     title/body/action/filters can't be cleared, so a null there is ignored.
+         */
+        CampaignUpdate: {
+            action?: components["schemas"]["NotificationAction"] | null;
+            /** Body */
+            body?: string | null;
+            filters?: components["schemas"]["AudienceFilters"] | null;
+            /**
+             * Image Url
+             * @description null removes the image; blank leaves it
+             */
+            image_url?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /**
          * CareerApplicationResponse
          * @description Response after successful career application submission
          */
@@ -5137,6 +5665,53 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** InboxAckResponse */
+        InboxAckResponse: {
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+            /** Updated */
+            updated: number;
+        };
+        /** InboxItem */
+        InboxItem: {
+            /** Action */
+            action: Record<string, never>;
+            /** Body */
+            body: string;
+            /** Created At */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Kind */
+            kind: string;
+            /** Opened At */
+            opened_at?: string | null;
+            /** Read At */
+            read_at?: string | null;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** InboxListResponse */
+        InboxListResponse: {
+            /** Items */
+            items: components["schemas"]["InboxItem"][];
+            /** Next Before */
+            next_before?: string | null;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+            /** Unread Count */
+            unread_count: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -5171,6 +5746,13 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** MarkRefundedRequest */
+        MarkRefundedRequest: {
+            /** Note */
+            note?: string | null;
+            /** Refund Reference */
+            refund_reference?: string | null;
+        };
         /**
          * NearbySalonsResponse
          * @description Response containing nearby salons.
@@ -5188,6 +5770,48 @@ export interface components {
             query: Record<string, never>;
             /** Salons */
             salons: components["schemas"]["SalonListResponse"][];
+        };
+        /**
+         * NotificationAction
+         * @description Where a tap on the notification takes the user in the customer app.
+         */
+        NotificationAction: {
+            /**
+             * Id
+             * @description Target id for salon/product/booking/order
+             */
+            id?: string | null;
+            /**
+             * Query
+             * @description Search text, only for type=search
+             */
+            query?: string | null;
+            /**
+             * Type
+             * @default home
+             * @enum {string}
+             */
+            type?: "home" | "offers" | "salon" | "product" | "booking" | "order" | "search" | "url";
+            /**
+             * Url
+             * @description https URL, only for type=url
+             */
+            url?: string | null;
+        };
+        /** NotificationPreferencesResponse */
+        NotificationPreferencesResponse: {
+            /** Marketing Push Opt In */
+            marketing_push_opt_in: boolean;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /** NotificationPreferencesUpdate */
+        NotificationPreferencesUpdate: {
+            /** Marketing Push Opt In */
+            marketing_push_opt_in: boolean;
         };
         /** OrderItemSchema */
         OrderItemSchema: {
@@ -6948,6 +7572,18 @@ export interface components {
             /** Is Active */
             is_active: boolean;
         };
+        /** StockAdjustRequest */
+        StockAdjustRequest: {
+            /** Change */
+            change: number;
+            /** Note */
+            note?: string | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "restock" | "adjustment" | "damaged";
+        };
         /** SuccessResponse */
         SuccessResponse: {
             /** Data */
@@ -7028,13 +7664,48 @@ export interface components {
             /** Is Active */
             is_active?: boolean | null;
         };
+        /** UnreadCountResponse */
+        UnreadCountResponse: {
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+            /** Unread Count */
+            unread_count: number;
+        };
+        /**
+         * UpdateShipmentRequest
+         * @description Blank = untouched, null = clear (docs/PARTIAL_UPDATES.md).
+         */
+        UpdateShipmentRequest: {
+            /** Courier Name */
+            courier_name?: string | null;
+            /** Tracking Number */
+            tracking_number?: string | null;
+            /** Tracking Url */
+            tracking_url?: string | null;
+        };
         /** UpdateStatusRequest */
         UpdateStatusRequest: {
+            /** Courier Name */
+            courier_name?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Restock
+             * @default true
+             */
+            restock?: boolean;
             /**
              * Status
              * @enum {string}
              */
             status: "pending" | "paid" | "shipped" | "delivered" | "cancelled";
+            /** Tracking Number */
+            tracking_number?: string | null;
+            /** Tracking Url */
+            tracking_url?: string | null;
         };
         /** UserCreate */
         UserCreate: {
@@ -7915,6 +8586,76 @@ export interface operations {
             };
         };
     };
+    adjust_stock_api_v1_admin_inventory__product_id__adjust_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_movements_api_v1_admin_inventory__product_id__movements_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_all_orders_api_v1_admin_product_orders__get: {
         parameters: {
             query?: never;
@@ -7931,6 +8672,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_order_events_api_v1_admin_product_orders__order_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_order_refunded_api_v1_admin_product_orders__order_id__mark_refunded_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkRefundedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_order_shipment_api_v1_admin_product_orders__order_id__shipment_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShipmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -11049,6 +11894,341 @@ export interface operations {
             };
         };
     };
+    preview_audience_api_v1_notifications_admin_audience_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AudiencePreview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudienceStatsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_campaigns_api_v1_notifications_admin_campaigns_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                status?: ("draft" | "scheduled" | "sending" | "sent" | "failed") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_campaign_api_v1_notifications_admin_campaigns_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_campaign_api_v1_notifications_admin_campaigns__campaign_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_campaign_api_v1_notifications_admin_campaigns__campaign_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_campaign_api_v1_notifications_admin_campaigns__campaign_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    schedule_campaign_api_v1_notifications_admin_campaigns__campaign_id__schedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignSchedule"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_campaign_api_v1_notifications_admin_campaigns__campaign_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_send_campaign_api_v1_notifications_admin_campaigns__campaign_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignTestSend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignTestSendResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unschedule_campaign_api_v1_notifications_admin_campaigns__campaign_id__unschedule_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     register_device_api_v1_notifications_devices_post: {
         parameters: {
             query?: never;
@@ -11102,6 +12282,196 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_inbox_api_v1_notifications_inbox_get: {
+        parameters: {
+            query?: {
+                /** @description next_before from the previous page */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_opened_api_v1_notifications_inbox__inbox_id__opened_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                inbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxAckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_read_api_v1_notifications_inbox__inbox_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                inbox_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxAckResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_all_read_api_v1_notifications_inbox_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxAckResponse"];
+                };
+            };
+        };
+    };
+    unread_count_api_v1_notifications_inbox_unread_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    get_preferences_api_v1_notifications_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+        };
+    };
+    update_preferences_api_v1_notifications_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
                 };
             };
             /** @description Validation Error */

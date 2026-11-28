@@ -49,3 +49,8 @@ coverage/
 *.swo
 .DS_Store
 Thumbs.db
+
+# Firebase service-account keys (FCM V1 push credentials) are secrets: upload them to EAS,
+# never commit them. google-services.json (the client config) is safe and IS committed.
+*-firebase-adminsdk-*.json
+service-account*.json

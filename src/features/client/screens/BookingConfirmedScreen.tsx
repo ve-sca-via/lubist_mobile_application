@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ClientStackParamList } from '@/navigation/navigation.types';
+import { promptAfterBooking } from '@/services/notifications/pushService';
 
 const colors = {
   bg: '#FFFAF5',
@@ -41,6 +43,14 @@ export function BookingConfirmedScreen() {
   const navigation = useNavigation<Navigation>();
   const route = useRoute<Route>();
   const booking = route.params?.booking;
+
+  // The first moment a customer has a reason to want notifications. Shows the
+  // system dialog only if they've never answered it; a short delay lets the
+  // confirmation render first.
+  useEffect(() => {
+    const timer = setTimeout(() => promptAfterBooking(), 1200);
+    return () => clearTimeout(timer);
+  }, []);
 
   const services = booking?.services ?? [];
 

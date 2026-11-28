@@ -113,6 +113,8 @@ export type ClientStackParamList = {
     orderNumber?: string;
   };
   Offers: undefined;
+  // In-app notification inbox (home bell, and taps whose target this build doesn't know).
+  Notifications: undefined;
   WebPage: {
     title: string;
     // Path on the web app (e.g. "/privacy-policy") or an absolute URL.

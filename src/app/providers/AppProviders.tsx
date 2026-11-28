@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { AppGate } from '@/shared/components/AppGate';
+import { navigationRef } from '@/navigation/navigationRef';
 import { AuthProvider } from '@/store/AuthContext';
 import { navigationTheme } from '@/theme/navigationTheme';
 
@@ -61,7 +62,9 @@ export function AppProviders({ children }: PropsWithChildren) {
         <AuthProvider>
           {/* Overlays update-required / wrong-app screens above all navigation. */}
           <AppGate>
-            <NavigationContainer theme={mergedTheme}>{children}</NavigationContainer>
+            <NavigationContainer ref={navigationRef} theme={mergedTheme}>
+              {children}
+            </NavigationContainer>
           </AppGate>
         </AuthProvider>
       </QueryClientProvider>

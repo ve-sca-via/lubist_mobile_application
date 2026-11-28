@@ -3,7 +3,7 @@ title: Lubist customer app — README
 area: mobile
 type: guide
 status: current
-updated: 2026-11-12
+updated: 2026-11-29
 read_when: Setting up or running the customer mobile app, finding your way around its code, or finding the mobile docs.
 related:
   - lubist_mobile_application/docs/RELEASING.md
@@ -46,9 +46,29 @@ src/
     api/        client.ts, hooks/ (one TanStack hook file per resource),
                 generated/schema.d.ts (from the backend contract — never edit), types.ts
     appGate/    force-update + wrong-app redirect gate
-    location/   notifications/ (stub — push not built)   storage/
+    location/   storage/
+    notifications/  pushService.ts (permission, channels, token register),
+                usePushNotifications.ts (tap handling), notificationActions.ts (tap → screen)
   shared/  store/  theme/  assets/
 ```
+
+## Push notifications
+
+Admin campaigns and booking/order updates arrive through Expo Push (FCM), and every one
+is also in the in-app inbox (home bell → `NotificationsScreen`). Backend side and the
+payload format: [NOTIFICATIONS_FEATURE_PLAN.md](../backend/docs/NOTIFICATIONS_FEATURE_PLAN.md).
+
+- **Permission is never asked on launch.** The system dialog appears after the first
+  booking (`promptAfterBooking`) or from the inbox banner / Profile → Notifications.
+  Sign-in only registers the phone if permission was already granted.
+- **Android channels:** `offers` (campaigns) and `bookings` (booking/order updates), so a
+  customer can mute promotions in Android settings and keep booking updates.
+- **Tap targets** (`data.action.type`): home, offers, salon, product, booking, order,
+  search, url. An unknown type opens the inbox. Add a new type here *and* in the backend's
+  `NotificationAction`.
+- **Guests** get no push, no bell and no settings (no account to attach them to).
+- Sign-out removes the phone's token before clearing the session (capped at 3 s).
+- Push only works in a real build on a real phone — not Expo Go, not an emulator.
 
 ## Performance rules
 

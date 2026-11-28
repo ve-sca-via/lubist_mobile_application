@@ -44,6 +44,8 @@ import { useBanners, bannerImageUri, type Banner } from '@/services/api/hooks/us
 import { useAvailableCoupons, type AvailableCoupon } from '@/services/api/hooks/useBookingAPI';
 import { EmailVerificationBanner } from '@/features/client/components/EmailVerificationBanner';
 import { useGetUserProfile } from '@/services/api/hooks/useAuthAPI';
+import { useUnreadCount } from '@/services/api/hooks/useNotificationsAPI';
+import { useAuth } from '@/store/AuthContext';
 import { resolveImageUrl } from '@/services/api/imageUrl';
 import { displayRating } from '@/services/api/rating';
 import { salonAddress, salonLocationLabel } from '@/services/api/salonLocation';
@@ -139,6 +141,12 @@ export function ClientHomeScreen() {
 
   // Saved salons/products screen (the cart lives in the bottom nav now).
   const openSaved = () => parent?.navigate('Saved');
+
+  // Bell badge. Guests have no inbox, so no bell for them.
+  const { user } = useAuth();
+  const signedIn = !!user && !user.guest;
+  const { data: unreadCount } = useUnreadCount(signedIn);
+  const openNotifications = signedIn ? () => parent?.navigate('Notifications') : undefined;
 
   // Resolve a banner's tap target: external URLs open in the browser; recognised
   // in-app links (offers/salon/product/catalog/discover) navigate within the app.
@@ -275,6 +283,8 @@ export function ClientHomeScreen() {
         onPressLocation={refetchLocation}
         onPressProfile={() => parent?.navigate('Profile')}
         onPressSaved={openSaved}
+        onPressNotifications={openNotifications}
+        unreadCount={unreadCount ?? 0}
       />
       <FlatList
         data={topSalons}
@@ -364,6 +374,8 @@ function Header({
   onPressLocation,
   onPressProfile,
   onPressSaved,
+  onPressNotifications,
+  unreadCount,
 }: {
   label: string;
   denied: boolean;
@@ -371,6 +383,8 @@ function Header({
   onPressLocation: () => void;
   onPressProfile: () => void;
   onPressSaved: () => void;
+  onPressNotifications?: () => void;
+  unreadCount: number;
 }) {
   return (
     <View style={styles.header}>
@@ -384,6 +398,22 @@ function Header({
       </Pressable>
 
       <View style={styles.headerActions}>
+        {onPressNotifications ? (
+          <Pressable
+            accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={onPressNotifications}
+            style={styles.cartIconButton}
+          >
+            <Ionicons color={colors.heading} name="notifications-outline" size={20} />
+            {unreadCount > 0 ? (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityLabel="Saved"
           accessibilityRole="button"
@@ -1064,6 +1094,25 @@ const styles = StyleSheet.create({
     height: 40,
     justifyContent: 'center',
     width: 40,
+  },
+  bellBadge: {
+    alignItems: 'center',
+    backgroundColor: colors.gold,
+    borderColor: colors.white,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    height: 18,
+    justifyContent: 'center',
+    minWidth: 18,
+    paddingHorizontal: 3,
+    position: 'absolute',
+    right: -5,
+    top: -5,
+  },
+  bellBadgeText: {
+    color: colors.white,
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 10,
   },
   avatarText: {
     color: colors.white,
