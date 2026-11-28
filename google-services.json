@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "306220177419",
+    "project_id": "lubist-b3f11",
+    "storage_bucket": "lubist-b3f11.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:306220177419:android:151b49a9fdd3fd2c300f0e",
+        "android_client_info": {
+          "package_name": "com.lubist.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCDSrwQvvgy0PxRGhXSRUePbHld73R7r80"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
