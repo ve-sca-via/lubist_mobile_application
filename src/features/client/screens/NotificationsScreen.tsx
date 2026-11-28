@@ -55,6 +55,14 @@ function timeAgo(iso: string): string {
 
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   campaign: 'pricetag-outline',
+  // Transactional types from backend app/services/customer_notifications.py.
+  booking_confirmed: 'checkmark-circle-outline',
+  booking_cancelled: 'close-circle-outline',
+  booking_reminder: 'alarm-outline',
+  order_shipped: 'cube-outline',
+  order_delivered: 'checkmark-done-outline',
+  order_cancelled: 'close-circle-outline',
+  order_refunded: 'wallet-outline',
 };
 
 const NotificationRow = memo(function NotificationRow({
