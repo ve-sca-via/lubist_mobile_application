@@ -3625,6 +3625,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/upload/cloudinary-notification-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Cloudinary Notification Image
+         * @description Upload the optional image for a push-notification campaign to Cloudinary.
+         *
+         *     Gated on admin role + the 'push_notifications' entitlement, like the
+         *     campaign endpoints (docs/FEATURE_FLAGS.md: gate every route, uploads too).
+         *     Same CloudinaryService path as banner and blog images.
+         */
+        post: operations["upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/upload/cloudinary-product-image": {
         parameters: {
             query?: never;
@@ -4818,6 +4842,14 @@ export interface components {
         };
         /** Body_upload_cloudinary_blog_image_api_v1_upload_cloudinary_blog_image_post */
         Body_upload_cloudinary_blog_image_api_v1_upload_cloudinary_blog_image_post: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
+        /** Body_upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post */
+        Body_upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post: {
             /**
              * File
              * Format: binary
@@ -13987,6 +14019,39 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": components["schemas"]["Body_upload_cloudinary_blog_image_api_v1_upload_cloudinary_blog_image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageUploadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_cloudinary_notification_image_api_v1_upload_cloudinary_notification_image_post"];
             };
         };
         responses: {
