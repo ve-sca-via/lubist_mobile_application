@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "com.lubist.mobile",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#f3efe7"
