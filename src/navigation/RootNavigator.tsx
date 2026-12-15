@@ -4,10 +4,8 @@ import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '@/store/AuthContext';
 import { palette } from '@/theme/palette';
 
-import { AdminNavigator } from './AdminNavigator';
 import { AuthNavigator } from './AuthNavigator';
 import { ClientStackNavigator } from './ClientStackNavigator';
-import { RMNavigator } from './RMNavigator';
 import { RootStackParamList } from './navigation.types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -36,12 +34,9 @@ export function RootNavigator() {
 
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
+      {/* Customers only: every other role is turned away at login (EmailLoginScreen). */}
       {role === 'client' ? (
         <Stack.Screen name="Client" component={ClientStackNavigator} />
-      ) : role === 'admin' ? (
-        <Stack.Screen name="Admin" component={AdminNavigator} />
-      ) : role === 'rm' ? (
-        <Stack.Screen name="RM" component={RMNavigator} />
       ) : (
         <Stack.Screen name="Auth" component={AuthNavigator} />
       )}

@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PARTNER_ROLES, wrongAppMessageForRole } from '@/app/config/clientApp';
+import { PARTNER_ROLES, rmLoginMessage, wrongAppMessageForRole } from '@/app/config/clientApp';
 import { env } from '@/app/config/env';
 import type { AuthStackParamList } from '@/navigation/navigation.types';
 import { useAuth } from '@/store/AuthContext';
@@ -87,6 +87,10 @@ export function EmailLoginScreen() {
               return;
             }
             const portal = env.webBaseUrl.replace(/^https?:\/\//, '');
+            if (role === 'relationship_manager' || role === 'rm') {
+              Alert.alert('Use the Lubist Partner app', rmLoginMessage(portal));
+              return;
+            }
             Alert.alert(
               'Use the web portal',
               `${ROLE_LABELS[role] ?? 'Staff'} accounts are managed on the Lubist web portal (${portal}). The app is for customer accounts.`,

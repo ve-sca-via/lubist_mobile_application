@@ -99,6 +99,18 @@ export const BUYER_WRONG_APP_BODY = PARTNER_APP_NOT_PUBLISHED
   ? 'This is a business buyer account. The Lubist Partner app is coming soon to Google Play - until then, shop and order on the Lubist website.'
   : 'This is a business buyer account. Please use the Lubist Partner app to shop and order.';
 
+/**
+ * Alert body for a relationship manager who signs in here. RMs work in Lubist
+ * Partner (since v1.3.0) or on the web portal; no store link, since the listing
+ * is not public yet.
+ */
+export function rmLoginMessage(portal: string): string {
+  const app = PARTNER_APP_NOT_PUBLISHED
+    ? 'the Lubist Partner app (coming soon to Google Play)'
+    : 'the Lubist Partner app';
+  return `Relationship manager accounts use ${app} or the Lubist web portal (${portal}). This app is for customer accounts.`;
+}
+
 /** The wrong-app gate message for a business role, or null for the default copy. */
 export function wrongAppMessageForRole(role: string): string | null {
   return role === 'regular_buyer' ? BUYER_WRONG_APP_BODY : null;
