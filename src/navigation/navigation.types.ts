@@ -4,8 +4,6 @@ export type AppRole = 'admin' | 'rm' | 'client';
 
 export type RootStackParamList = {
   Auth: undefined;
-  Admin: undefined;
-  RM: undefined;
   Client: undefined;
 };
 
@@ -120,10 +118,3 @@ export type ClientStackParamList = {
   };
 };
 
-export type AdminStackParamList = {
-  AdminHome: undefined;
-};
-
-export type RMStackParamList = {
-  RMHome: undefined;
-};
