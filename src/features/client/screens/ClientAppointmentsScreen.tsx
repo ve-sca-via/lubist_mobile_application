@@ -10,6 +10,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -69,6 +70,10 @@ function servicesLabel(b: Booking) {
 function timeSlotsLabel(b: Booking) {
   if (b.time_slots?.length) return b.time_slots.join(', ');
   return '';
+}
+
+function callSalon(phone: string) {
+  Linking.openURL(`tel:${phone}`).catch(() => Alert.alert('Error', 'Unable to open the dialer.'));
 }
 
 const priceText = (v?: number | null) => `₹${Math.round(Number(v) || 0)}`;
@@ -468,6 +473,15 @@ const BookingCard = memo(function BookingCard({
           >
             <Ionicons color={colors.text} name="star-outline" size={15} />
             <Text style={styles.actionOutlineText}>Write Review</Text>
+          </Pressable>
+        ) : null}
+        {canCancel && booking.salon_phone ? (
+          <Pressable
+            onPress={() => callSalon(booking.salon_phone)}
+            style={[styles.actionBtn, styles.actionOutline]}
+          >
+            <Ionicons color={colors.text} name="call-outline" size={15} />
+            <Text style={styles.actionOutlineText}>Call</Text>
           </Pressable>
         ) : null}
         <Pressable
