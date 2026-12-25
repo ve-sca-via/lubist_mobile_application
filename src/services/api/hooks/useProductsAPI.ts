@@ -1,42 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { apiDelete, apiGet, apiPost, apiPut } from '../client';
 import { resolveImageUrl } from '../imageUrl';
 import type { ApiRequestBody, ApiResponse, Schema, WithFields } from '../types';
 
 // ==========================================
-// TYPES (mapped from backend/app/api/products.py — products table rows)
+// TYPES (generated from the backend contract)
 // ==========================================
 
-export interface Product {
-  id: string;
-  name: string;
-  slug?: string | null;
-  description?: string | null;
-  short_description?: string | null;
-  price: number;
-  discount_price?: number | null;
-  discount_percentage?: number | null;
-  sku?: string | null;
-  category?: string | null;
-  brand?: string | null;
-  image_urls?: string[] | null;
-  stock_quantity?: number | null;
-  is_active?: boolean;
-  is_featured?: boolean;
-  tags?: string[] | null;
-  weight?: string | null;
-  // B2B pricing (vendors/regular_buyers); is_b2b_price flags when it's applied.
-  b2b_discount_price?: number | null;
-  b2b_discount_percentage?: number | null;
-  is_b2b_price?: boolean;
-  created_at?: string | null;
-  [k: string]: any;
-}
+export type Product = Schema<'Product'>;
+export type ShopHome = Schema<'ShopHomeResponse'>;
+export type ShopBanner = Schema<'ShopBanner'>;
+export type ShopOffer = Schema<'ShopOffer'>;
+export type ShopCollection = Schema<'ShopCollection'>;
+export type ShopCategory = Schema<'ProductCategory'>;
+export type ProductFacets = Schema<'ProductFacetsResponse'>;
 
-// The contract types product rows as a free-form `object`, so `Product` above is
-// hand-written and overlaid onto the generated envelopes.
-type ProductListResponse = WithFields<Schema<'ProductListResponse'>, { products: Product[] }>;
-
+type ProductListResponse = Schema<'ProductListResponse'>;
 type ProductResponse = WithFields<Schema<'ProductResponse'>, { product: Product }>;
 
 // `/products/categories` has no declared response model.
@@ -52,6 +37,33 @@ interface ListProductsParams {
   limit?: number;
   offset?: number;
   enabled?: boolean;
+}
+
+export type ProductSort = 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'discount';
+
+/** The shop listing's filters; each maps to a `GET /products` query param. */
+export interface ProductFilters {
+  category?: string;
+  search?: string;
+  sort?: ProductSort;
+  brands?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  inStock?: boolean;
+  featured?: boolean;
+}
+
+function filterParams(f: ProductFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  if (f.category) params.set('category', f.category);
+  if (f.search?.trim()) params.set('search', f.search.trim());
+  if (f.sort && f.sort !== 'relevance') params.set('sort', f.sort);
+  f.brands?.forEach((brand) => params.append('brand', brand));
+  if (f.minPrice != null) params.set('min_price', String(f.minPrice));
+  if (f.maxPrice != null) params.set('max_price', String(f.maxPrice));
+  if (f.inStock) params.set('in_stock', 'true');
+  if (f.featured) params.set('is_featured', 'true');
+  return params;
 }
 
 // ==========================================
@@ -74,12 +86,23 @@ export function originalPrice(product: Product): number | null {
     : null;
 }
 
+/**
+ * Percent saved against MRP, from the prices themselves: the stored
+ * `discount_percentage` can be blank, and for B2B roles it describes the retail
+ * discount, not the price shown.
+ */
+export function savingPercent(product: Product): number | null {
+  const original = originalPrice(product);
+  return original ? Math.round(((original - effectivePrice(product)) / original) * 100) : null;
+}
+
 /** "25% OFF" label, or null when there's no discount. */
 export function discountLabel(product: Product): string | null {
-  const pct = product.discount_percentage;
-  if (pct == null || pct <= 0) return null;
-  return `${Math.round(pct)}% OFF`;
+  const pct = savingPercent(product);
+  return pct ? `${pct}% OFF` : null;
 }
+
+export const isInStock = (product: Product) => (product.stock_quantity ?? 0) > 0;
 
 /** Format a rupee amount the way the catalog mocks did (₹986, ₹1,850). */
 export function formatPrice(amount: number): string {
@@ -115,6 +138,66 @@ export function useProducts({
       if (search?.trim()) params.set('search', search.trim());
       return await apiGet<ProductListResponse>(`/api/v1/products?${params.toString()}`);
     },
+  });
+}
+
+const SHOP_PAGE_SIZE = 20;
+
+/** The shop listing, a page at a time, for an infinite grid. */
+export function useProductPages(filters: ProductFilters) {
+  return useInfiniteQuery({
+    queryKey: ['productPages', filters],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const params = filterParams(filters);
+      params.set('limit', String(SHOP_PAGE_SIZE));
+      params.set('offset', String(pageParam));
+      return await apiGet<ProductListResponse>(`/api/v1/products?${params.toString()}`);
+    },
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, page) => n + page.products.length, 0);
+      return last.products.length === SHOP_PAGE_SIZE && loaded < (last.total ?? Infinity)
+        ? loaded
+        : undefined;
+    },
+  });
+}
+
+/** Brand and category counts and the price range, for the filter sheet. */
+export function useProductFacets(filters: ProductFilters, enabled = true) {
+  return useQuery({
+    queryKey: ['productFacets', filters],
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () =>
+      await apiGet<ProductFacets>(`/api/v1/products/facets?${filterParams(filters).toString()}`),
+  });
+}
+
+/** How many products match, for the filter sheet's "Show N products". */
+export function useProductCount(filters: ProductFilters, enabled = true) {
+  return useQuery({
+    queryKey: ['productCount', filters],
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const params = filterParams(filters);
+      params.set('limit', '1');
+      const res = await apiGet<ProductListResponse>(`/api/v1/products?${params.toString()}`);
+      return res.total ?? 0;
+    },
+  });
+}
+
+/**
+ * Everything the admin merchandises on the shop: banners, offers, category
+ * tiles and collections. Sent with the user's token, so B2B buyers get their
+ * prices, offers and B2B-only blocks.
+ */
+export function useShopHome() {
+  return useQuery({
+    queryKey: ['shopHome'],
+    queryFn: async () => await apiGet<ShopHome>('/api/v1/shop/home'),
   });
 }
 

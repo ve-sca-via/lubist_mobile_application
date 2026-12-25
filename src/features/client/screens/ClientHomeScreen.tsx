@@ -43,6 +43,7 @@ import {
 import { useBanners, bannerImageUri, type Banner } from '@/services/api/hooks/useBannersAPI';
 import { useAvailableCoupons, type AvailableCoupon } from '@/services/api/hooks/useBookingAPI';
 import { EmailVerificationBanner } from '@/features/client/components/EmailVerificationBanner';
+import { parseBannerLink } from '@/features/client/bannerLinks';
 import { useGetUserProfile } from '@/services/api/hooks/useAuthAPI';
 import { useUnreadCount } from '@/services/api/hooks/useNotificationsAPI';
 import { useAuth } from '@/store/AuthContext';
@@ -157,7 +158,7 @@ export function ClientHomeScreen() {
       Linking.openURL(raw).catch(() => {});
       return;
     }
-    const target = parseInAppBannerLink(raw);
+    const target = parseBannerLink(raw);
     if (!target) return;
     switch (target.type) {
       case 'offers':
@@ -167,10 +168,10 @@ export function ClientHomeScreen() {
         openSalon({ id: target.id, name: '', location: '', rating: '' });
         break;
       case 'product':
-        parent?.navigate('ProductDetail', { productId: target.id });
+        parent?.navigate('ProductDetail', { productId: target.id, slug: target.slug });
         break;
       case 'catalog':
-        openCatalog(target.category);
+        parent?.navigate('ProductCatalog', { category: target.category, search: target.search, brand: target.brand });
         break;
       case 'discover':
         openDiscover(target.query);
@@ -950,65 +951,6 @@ function TopSalonCard({
 
 function SectionTitle({ text }: { text: string }) {
   return <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>{text}</Text>;
-}
-
-type BannerTarget =
-  | { type: 'offers' }
-  | { type: 'salon'; id: string }
-  | { type: 'product'; id: string }
-  | { type: 'catalog'; category: string }
-  | { type: 'discover'; query?: string };
-
-/**
- * Parse a non-http banner `link_url` into an in-app navigation target.
- *
- * Admins enter these free-form in the banner form, so we accept a few tolerant
- * shapes (case-insensitive), with either `:` or `/` separators and an optional
- * `scheme://` or `host/` prefix:
- *   offers                        → Offers screen
- *   salon:<id>   | salons/<id>    → Salon details
- *   product:<id> | products/<id>  → Product details
- *   catalog/<category>            → Product catalog for a category
- *   search/<term> | discover[/<term>] → Discover (optionally pre-filled)
- * Returns null for anything unrecognised (the tap is then a no-op).
- */
-function parseInAppBannerLink(raw: string): BannerTarget | null {
-  // Drop a leading scheme (lubist://) and any host so "lubist.app/offers" and
-  // "/offers" and "offers" all normalise to the same path.
-  let path = raw.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
-  if (path.includes('/') && !path.startsWith('/')) {
-    // Strip a bare host prefix like "lubist.app/offers" but keep "salon/123".
-    const [head, ...rest] = path.split('/');
-    if (head.includes('.')) path = rest.join('/');
-  }
-  path = path.replace(/^\/+/, '').replace(/[?#].*$/, '').trim();
-  if (!path) return null;
-
-  const [rawKey, ...rawParts] = path.split(/[:/]/).filter(Boolean);
-  const key = rawKey.toLowerCase();
-  const arg = rawParts.join('/').trim();
-
-  switch (key) {
-    case 'offers':
-    case 'offer':
-    case 'coupons':
-      return { type: 'offers' };
-    case 'salon':
-    case 'salons':
-      return arg ? { type: 'salon', id: arg } : null;
-    case 'product':
-    case 'products':
-      return arg ? { type: 'product', id: arg } : null;
-    case 'catalog':
-    case 'shop':
-      return arg ? { type: 'catalog', category: arg } : null;
-    case 'search':
-    case 'discover':
-    case 'salons-list':
-      return { type: 'discover', query: arg || undefined };
-    default:
-      return null;
-  }
 }
 
 function PaginationDots({ activeIndex, count }: { activeIndex: number; count: number }) {

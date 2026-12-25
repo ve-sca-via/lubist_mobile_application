@@ -366,7 +366,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Rm Overview
+         * @description The admin RM page: profile, salons, submitted requests, score history.
+         */
+        get: operations["admin_get_rm_overview"];
         /**
          * Update Rm Profile
          * @description Update RM profile (admin only)
@@ -377,6 +381,29 @@ export interface paths {
          */
         put: operations["update_rm_profile_api_v1_admin_rms__rm_id__put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/rms/{rm_id}/reassign-salons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reassign Rm Salons
+         * @description Move all salons assigned to this RM to another active RM (audit F-24).
+         *
+         *     For an RM who has left: their salons would otherwise have nobody. The RM's
+         *     own requests, counters and points are not moved.
+         */
+        post: operations["admin_reassign_rm_salons"];
         delete?: never;
         options?: never;
         head?: never;
@@ -410,7 +437,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Salon Overview
+         * @description The admin salon page: salon, onboarding RM, bookings, product orders, activity.
+         */
+        get: operations["admin_get_salon_overview"];
         /**
          * Update Salon
          * @description Update salon (protected fields excluded)
@@ -692,6 +723,26 @@ export interface paths {
          *     - Returns comprehensive system statistics
          */
         get: operations["get_dashboard_stats_api_v1_admin_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard Trends
+         * @description Daily bookings, new salons, paid product orders and revenue for the dashboard charts.
+         */
+        get: operations["get_dashboard_trends_api_v1_admin_trends_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1283,11 +1334,12 @@ export interface paths {
         };
         /**
          * List Banners
-         * @description List active home-carousel banners.
+         * @description List active carousel banners for one placement.
          *
          *     **Public endpoint** — no auth required (the home screen loads this for
          *     anonymous users). Returns only active banners currently within their
-         *     schedule window, ordered by `sort_order` ascending.
+         *     schedule window and meant for the caller (everyone, retail or B2B),
+         *     ordered by `sort_order` ascending.
          */
         get: operations["list_banners_api_v1_banners_get"];
         put?: never;
@@ -1661,6 +1713,26 @@ export interface paths {
          *     - Application ID, application number, and confirmation message
          */
         post: operations["submit_career_application_api_v1_careers_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Client Error
+         * @description Log one crash seen by a user.
+         */
+        post: operations["report_client_error_api_v1_client_errors_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2824,15 +2896,11 @@ export interface paths {
         };
         /**
          * List Products
-         * @description List products with optional filtering and pagination.
+         * @description List active products with filters, sorting and pagination.
          *
-         *     **Public endpoint** — only returns active products.
-         *
-         *     **Filters:**
-         *     - category: Exact match on product category
-         *     - is_featured: Filter featured/non-featured products
-         *     - search: Case-insensitive partial match on product name
-         *     - limit/offset: Pagination controls
+         *     **Public endpoint.** Prices, price filters and price sorting use the price
+         *     the caller pays (wholesale for vendors and regular buyers). Each product
+         *     carries `best_offer` when an advertised coupon takes something off one unit.
          *
          *     **Returns:**
          *     - products: Array of product objects
@@ -2966,12 +3034,37 @@ export interface paths {
         };
         /**
          * Get Product Categories
-         * @description Get all distinct product categories.
+         * @description Active categories that have active products, in the order set in the
+         *     admin panel.
          *
-         *     **Public endpoint** — returns categories from active products only.
-         *     Useful for filter dropdowns on frontend.
+         *     **Public endpoint.** `items` carries the slug, image and product count;
+         *     `categories` repeats just the names for clients that read a string list.
          */
         get: operations["get_product_categories_api_v1_products_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Product Facets
+         * @description Brands and categories with product counts, and the price range, for the
+         *     same filters as GET /products. Each facet ignores its own filter, so the
+         *     counts show what ticking another brand or category would add.
+         *
+         *     **Public endpoint.**
+         */
+        get: operations["get_product_facets_api_v1_products_facets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3487,6 +3580,181 @@ export interface paths {
          *     - query: Echo of search term
          */
         get: operations["public_search_salons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/admin/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Categories */
+        get: operations["admin_list_categories_api_v1_shop_admin_categories_get"];
+        put?: never;
+        /**
+         * Admin Create Category
+         * @description New categories are added at the end of the order.
+         */
+        post: operations["admin_create_category_api_v1_shop_admin_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/admin/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Admin Update Category
+         * @description Partial update. A new `name` renames the category on every product that
+         *     uses it. `image_url: null` removes the image.
+         */
+        put: operations["admin_update_category_api_v1_shop_admin_categories__category_id__put"];
+        post?: never;
+        /**
+         * Admin Delete Category
+         * @description 409 while any product, active or not, is in the category.
+         */
+        delete: operations["admin_delete_category_api_v1_shop_admin_categories__category_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/admin/categories/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Admin Reorder Categories
+         * @description Send the full ordered set as `{orders: [{id, sort_order}]}`.
+         */
+        put: operations["admin_reorder_categories_api_v1_shop_admin_categories_reorder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/admin/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Collections */
+        get: operations["admin_list_collections_api_v1_shop_admin_collections_get"];
+        put?: never;
+        /**
+         * Admin Create Collection
+         * @description A flash deal needs `ends_at`. Add products with PUT .../{id}/items.
+         */
+        post: operations["admin_create_collection_api_v1_shop_admin_collections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/admin/collections/{collection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Admin Update Collection
+         * @description Partial update. `null` clears subtitle, image_url, starts_at or ends_at,
+         *     except that a flash deal must keep an end.
+         */
+        put: operations["admin_update_collection_api_v1_shop_admin_collections__collection_id__put"];
+        post?: never;
+        /** Admin Delete Collection */
+        delete: operations["admin_delete_collection_api_v1_shop_admin_collections__collection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/admin/collections/{collection_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Admin Set Collection Items
+         * @description Replaces the collection's products with `product_ids`, in that order (add, remove and reorder).
+         */
+        put: operations["admin_set_collection_items_api_v1_shop_admin_collections__collection_id__items_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/admin/collections/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Admin Reorder Collections
+         * @description Send the full ordered set as `{orders: [{id, sort_order}]}`.
+         */
+        put: operations["admin_reorder_collections_api_v1_shop_admin_collections_reorder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Shop Home
+         * @description Everything the shop's landing page shows, in one round trip: shop banners,
+         *     advertised product offers, categories and live collections with their
+         *     products at the caller's price.
+         *
+         *     **Public endpoint**, optional auth. Schedule windows, audience (retail or
+         *     B2B), active flags and stock are already applied; an empty list means the
+         *     block should not be shown. Collections with no visible products are left out.
+         */
+        get: operations["get_shop_home_api_v1_shop_home_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4140,6 +4408,21 @@ export interface components {
             /** Success */
             success: boolean;
         };
+        /** AdminCollectionItem */
+        AdminCollectionItem: {
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Product Id */
+            product_id: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Stock Quantity */
+            stock_quantity: number;
+        };
         /**
          * AdminCouponCreate
          * @description Coupon created by an admin. Can be platform-wide or scoped to a salon.
@@ -4192,6 +4475,12 @@ export interface components {
              * @default platform
              */
             scope?: string;
+            /**
+             * Show In Shop
+             * @description Advertise this product coupon in the shop. Hidden codes still work at checkout.
+             * @default false
+             */
+            show_in_shop?: boolean;
             /** Title */
             title: string;
             /**
@@ -4215,6 +4504,96 @@ export interface components {
              * @description ISO datetime; null = no expiry
              */
             valid_until?: string | null;
+        };
+        /** AdminProductCategory */
+        AdminProductCategory: {
+            /** Created At */
+            created_at?: string | null;
+            /** Id */
+            id: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
+            /** Product Count */
+            product_count: number;
+            /** Slug */
+            slug: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** AdminProductCategoryListResponse */
+        AdminProductCategoryListResponse: {
+            /** Categories */
+            categories: components["schemas"]["AdminProductCategory"][];
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /** AdminProductCategoryResponse */
+        AdminProductCategoryResponse: {
+            category: components["schemas"]["AdminProductCategory"];
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /** AdminProductCollection */
+        AdminProductCollection: {
+            /** Audience */
+            audience: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Id */
+            id: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Items */
+            items: components["schemas"]["AdminCollectionItem"][];
+            /** Kind */
+            kind: string;
+            /** Slug */
+            slug: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** AdminProductCollectionListResponse */
+        AdminProductCollectionListResponse: {
+            /** Collections */
+            collections: components["schemas"]["AdminProductCollection"][];
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /** AdminProductCollectionResponse */
+        AdminProductCollectionResponse: {
+            collection: components["schemas"]["AdminProductCollection"];
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
         };
         /**
          * UserProfileUpdate
@@ -4435,6 +4814,13 @@ export interface components {
          */
         BannerCreate: {
             /**
+             * Audience
+             * @description Who sees it: everyone, retail customers or B2B buyers
+             * @default all
+             * @enum {string}
+             */
+            audience?: "all" | "retail" | "b2b";
+            /**
              * Ends At
              * @description Optional schedule window end (UTC)
              */
@@ -4455,6 +4841,13 @@ export interface components {
              * @description Optional tap target (deep link or external URL)
              */
             link_url?: string | null;
+            /**
+             * Placement
+             * @description Home-screen carousel or the shop page
+             * @default home
+             * @enum {string}
+             */
+            placement?: "home" | "shop";
             /**
              * Sort Order
              * @description Ascending display order in the carousel
@@ -4549,6 +4942,8 @@ export interface components {
          * @description Schema for updating a banner (all fields optional).
          */
         BannerUpdate: {
+            /** Audience */
+            audience?: ("all" | "retail" | "b2b") | null;
             /** Ends At */
             ends_at?: string | null;
             /** Image Url */
@@ -4557,12 +4952,24 @@ export interface components {
             is_active?: boolean | null;
             /** Link Url */
             link_url?: string | null;
+            /** Placement */
+            placement?: ("home" | "shop") | null;
             /** Sort Order */
             sort_order?: number | null;
             /** Starts At */
             starts_at?: string | null;
             /** Title */
             title?: string | null;
+        };
+        /**
+         * BestOffer
+         * @description The advertised coupon that takes the most off one unit, and what checkout would charge.
+         */
+        BestOffer: {
+            /** Code */
+            code: string;
+            /** Final Price */
+            final_price: number;
         };
         /**
          * BlogPostCreate
@@ -5335,6 +5742,44 @@ export interface components {
             /** Total Amount */
             total_amount: number;
         };
+        /** CategoryFacet */
+        CategoryFacet: {
+            /** Count */
+            count: number;
+            /** Image Url */
+            image_url?: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** ClientErrorReport */
+        ClientErrorReport: {
+            /**
+             * App
+             * @enum {string}
+             */
+            app: "website" | "admin" | "customer-app" | "partner-app";
+            /** Message */
+            message: string;
+            /**
+             * Path
+             * @description Page or screen; any query string is dropped
+             */
+            path?: string | null;
+            /** Stack */
+            stack?: string | null;
+            /** Version */
+            version?: string | null;
+        };
+        /**
+         * CollectionItemsUpdate
+         * @description The collection's products, in display order. Replaces the current list.
+         */
+        CollectionItemsUpdate: {
+            /** Product Ids */
+            product_ids: string[];
+        };
         /**
          * CompleteRegistrationRequest
          * @description Schema for vendor registration completion
@@ -5467,6 +5912,8 @@ export interface components {
             max_discount_cap?: number | null;
             /** Min Order Amount */
             min_order_amount?: number | null;
+            /** Show In Shop */
+            show_in_shop?: boolean | null;
             /** Title */
             title?: string | null;
             /** Usage Limit Per User */
@@ -5559,6 +6006,13 @@ export interface components {
         DeviceUnregister: {
             /** Expo Push Token */
             expo_push_token: string;
+        };
+        /** FacetCount */
+        FacetCount: {
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
         };
         /**
          * FaqItem
@@ -6216,6 +6670,79 @@ export interface components {
             salon_count: number;
         };
         /**
+         * Product
+         * @description A product as the shop shows it, priced for the caller. For B2B callers
+         *     `discount_price`/`discount_percentage` hold the wholesale values and the
+         *     retail sale price moves to `original_discount_price`. Anonymous callers
+         *     get the two b2b_* fields as null.
+         */
+        Product: {
+            /** B2B Discount Percentage */
+            b2b_discount_percentage?: number | null;
+            /** B2B Discount Price */
+            b2b_discount_price?: number | null;
+            /** Badge Label */
+            badge_label?: string | null;
+            best_offer?: components["schemas"]["BestOffer"] | null;
+            /** Brand */
+            brand?: string | null;
+            /** Category */
+            category: string;
+            /** Created At */
+            created_at?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Discount Percentage */
+            discount_percentage?: number | null;
+            /** Discount Price */
+            discount_price?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Image Urls
+             * @default []
+             */
+            image_urls?: string[];
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active?: boolean;
+            /**
+             * Is B2B Price
+             * @default false
+             */
+            is_b2b_price?: boolean;
+            /**
+             * Is Featured
+             * @default false
+             */
+            is_featured?: boolean;
+            /** Name */
+            name: string;
+            /** Original Discount Price */
+            original_discount_price?: number | null;
+            /** Price */
+            price: number;
+            /** Short Description */
+            short_description?: string | null;
+            /** Sku */
+            sku?: string | null;
+            /** Slug */
+            slug: string;
+            /**
+             * Stock Quantity
+             * @default 0
+             */
+            stock_quantity?: number;
+            /** Tags */
+            tags?: string[] | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Weight */
+            weight?: string | null;
+        };
+        /**
          * ProductCartItem
          * @description A single processed product-cart line item.
          */
@@ -6295,6 +6822,117 @@ export interface components {
             /** Total Amount */
             total_amount: number;
         };
+        /** ProductCategoriesResponse */
+        ProductCategoriesResponse: {
+            /**
+             * Categories
+             * @description Category names in admin order (kept for older clients)
+             */
+            categories: string[];
+            /** Items */
+            items: components["schemas"]["ProductCategory"][];
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /** ProductCategory */
+        ProductCategory: {
+            /** Image Url */
+            image_url?: string | null;
+            /** Name */
+            name: string;
+            /** Product Count */
+            product_count: number;
+            /** Slug */
+            slug: string;
+        };
+        /** ProductCategoryCreate */
+        ProductCategoryCreate: {
+            /**
+             * Image Url
+             * @description From an /upload endpoint
+             */
+            image_url?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active?: boolean;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ProductCategoryUpdate
+         * @description A new `name` renames the category on every product that uses it.
+         */
+        ProductCategoryUpdate: {
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** ProductCollectionCreate */
+        ProductCollectionCreate: {
+            /**
+             * Audience
+             * @default all
+             * @enum {string}
+             */
+            audience?: "all" | "retail" | "b2b";
+            /**
+             * Ends At
+             * @description Required for a flash deal
+             */
+            ends_at?: string | null;
+            /**
+             * Image Url
+             * @description Optional tile art
+             */
+            image_url?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active?: boolean;
+            /**
+             * Kind
+             * @default row
+             * @enum {string}
+             */
+            kind?: "row" | "flash_deal";
+            /** Starts At */
+            starts_at?: string | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * ProductCollectionUpdate
+         * @description Checked against the stored row as well: a flash deal can't lose its end.
+         */
+        ProductCollectionUpdate: {
+            /** Audience */
+            audience?: ("all" | "retail" | "b2b") | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Kind */
+            kind?: ("row" | "flash_deal") | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title?: string | null;
+        };
         /**
          * ProductCouponDiscountBreakdown
          * @description Pricing breakdown returned when a product-order coupon is validated/applied.
@@ -6337,6 +6975,11 @@ export interface components {
              * @description Wholesale discounted price for vendors
              */
             b2b_discount_price?: number | null;
+            /**
+             * Badge Label
+             * @description Admin-set card badge, e.g. 'New'
+             */
+            badge_label?: string | null;
             /**
              * Brand
              * @description Brand name
@@ -6438,6 +7081,25 @@ export interface components {
             success?: boolean;
         };
         /**
+         * ProductFacetsResponse
+         * @description Each facet is counted with every current filter except its own.
+         */
+        ProductFacetsResponse: {
+            /** Brands */
+            brands: components["schemas"]["FacetCount"][];
+            /** Categories */
+            categories: components["schemas"]["CategoryFacet"][];
+            /** Price Max */
+            price_max?: number | null;
+            /** Price Min */
+            price_min?: number | null;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /**
          * ProductFavoriteCreate
          * @description Add product to favorites
          */
@@ -6463,7 +7125,7 @@ export interface components {
              */
             offset?: number;
             /** Products */
-            products: Record<string, never>[];
+            products: components["schemas"]["Product"][];
             /**
              * Success
              * @default true
@@ -6492,8 +7154,7 @@ export interface components {
          * @description Single product response
          */
         ProductResponse: {
-            /** Product */
-            product: Record<string, never>;
+            product: components["schemas"]["Product"];
             /**
              * Success
              * @default true
@@ -6509,6 +7170,8 @@ export interface components {
             b2b_discount_percentage?: number | null;
             /** B2B Discount Price */
             b2b_discount_price?: number | null;
+            /** Badge Label */
+            badge_label?: string | null;
             /** Brand */
             brand?: string | null;
             /** Category */
@@ -6727,6 +7390,14 @@ export interface components {
         RefreshTokenRequest: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /**
+         * ReorderRequest
+         * @description The full ordered set from the admin UI.
+         */
+        ReorderRequest: {
+            /** Orders */
+            orders: components["schemas"]["SortOrderItem"][];
         };
         /**
          * RequestStatus
@@ -6959,6 +7630,18 @@ export interface components {
              * @default true
              */
             success?: boolean;
+        };
+        /**
+         * RMSalonReassign
+         * @description Move all of an RM's salons to another active RM (admin).
+         */
+        RMSalonReassign: {
+            /**
+             * To Rm Id
+             * Format: uuid4
+             * @description Active RM who takes over the salons
+             */
+            to_rm_id: string;
         };
         /**
          * RMSalonsListResponse
@@ -7550,6 +8233,85 @@ export interface components {
             /** Subcategory Name */
             subcategory_name?: string | null;
         };
+        /** ShopBanner */
+        ShopBanner: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Id */
+            id: string;
+            /** Image Url */
+            image_url: string;
+            /** Link Url */
+            link_url?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** ShopCollection */
+        ShopCollection: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Id */
+            id: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Kind */
+            kind: string;
+            /** Products */
+            products: components["schemas"]["Product"][];
+            /** Slug */
+            slug: string;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** ShopDeleteResponse */
+        ShopDeleteResponse: {
+            /** Message */
+            message: string;
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /**
+         * ShopHomeResponse
+         * @description Everything the shop's landing page shows, filtered for the caller. Empty lists mean hide the block.
+         */
+        ShopHomeResponse: {
+            /** Banners */
+            banners: components["schemas"]["ShopBanner"][];
+            /** Categories */
+            categories: components["schemas"]["ProductCategory"][];
+            /** Collections */
+            collections: components["schemas"]["ShopCollection"][];
+            /** Offers */
+            offers: components["schemas"]["ShopOffer"][];
+            /**
+             * Success
+             * @default true
+             */
+            success?: boolean;
+        };
+        /**
+         * ShopOffer
+         * @description An advertised product coupon. `summary` is the headline, e.g. '10% OFF up to ₹100'.
+         */
+        ShopOffer: {
+            /** Code */
+            code: string;
+            /** Min Order Amount */
+            min_order_amount?: number | null;
+            /** Subtitle */
+            subtitle?: string | null;
+            /** Summary */
+            summary: string;
+            /** Title */
+            title?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+        };
         /** SignupRequest */
         SignupRequest: {
             /**
@@ -7598,6 +8360,13 @@ export interface components {
             user?: Record<string, never> | null;
             /** User Id */
             user_id?: string | null;
+        };
+        /** SortOrderItem */
+        SortOrderItem: {
+            /** Id */
+            id: string;
+            /** Sort Order */
+            sort_order: number;
         };
         /** StatusToggle */
         StatusToggle: {
@@ -8914,6 +9683,38 @@ export interface operations {
             };
         };
     };
+    admin_get_rm_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                rm_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_rm_profile_api_v1_admin_rms__rm_id__put: {
         parameters: {
             query?: never;
@@ -8950,6 +9751,42 @@ export interface operations {
             };
         };
     };
+    admin_reassign_rm_salons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                rm_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RMSalonReassign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     admin_get_all_salons: {
         parameters: {
             query?: {
@@ -8962,6 +9799,38 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_salon_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                salon_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -9604,6 +10473,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_dashboard_trends_api_v1_admin_trends_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10463,7 +11363,10 @@ export interface operations {
     };
     list_banners_api_v1_banners_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description home (app/web home carousel) or shop */
+                placement?: "home" | "shop";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10477,6 +11380,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BannerListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -10587,7 +11499,10 @@ export interface operations {
     };
     admin_list_all_banners_api_v1_banners_admin_all_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only banners for this placement */
+                placement?: ("home" | "shop") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10601,6 +11516,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BannerListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -11046,6 +11970,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CareerApplicationResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_client_error_api_v1_client_errors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientErrorReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -12924,16 +13879,26 @@ export interface operations {
     list_products_api_v1_products_get: {
         parameters: {
             query?: {
-                /** @description Filter by category */
+                /** @description Filter by brand; repeat for several */
+                brand?: string[] | null;
+                /** @description Filter by category name */
                 category?: string | null;
+                /** @description Only products with stock */
+                in_stock?: boolean;
                 /** @description Filter by featured flag */
                 is_featured?: boolean | null;
                 /** @description Maximum results per page */
                 limit?: number;
+                /** @description Highest price the caller pays */
+                max_price?: number | null;
+                /** @description Lowest price the caller pays */
+                min_price?: number | null;
                 /** @description Pagination offset */
                 offset?: number;
                 /** @description Search in product name */
                 search?: string | null;
+                /** @description relevance (featured, then newest) | newest | price_asc | price_desc | discount */
+                sort?: "relevance" | "newest" | "price_asc" | "price_desc" | "discount";
             };
             header?: never;
             path?: never;
@@ -13187,7 +14152,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["ProductCategoriesResponse"];
+                };
+            };
+        };
+    };
+    get_product_facets_api_v1_products_facets_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by brand; repeat for several */
+                brand?: string[] | null;
+                /** @description Filter by category name */
+                category?: string | null;
+                /** @description Only products with stock */
+                in_stock?: boolean;
+                /** @description Filter by featured flag */
+                is_featured?: boolean | null;
+                /** @description Highest price the caller pays */
+                max_price?: number | null;
+                /** @description Lowest price the caller pays */
+                min_price?: number | null;
+                /** @description Search in product name */
+                search?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductFacetsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -13907,6 +14916,370 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_categories_api_v1_shop_admin_categories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCategoryListResponse"];
+                };
+            };
+        };
+    };
+    admin_create_category_api_v1_shop_admin_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCategoryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_update_category_api_v1_shop_admin_categories__category_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_category_api_v1_shop_admin_categories__category_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_reorder_categories_api_v1_shop_admin_categories_reorder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCategoryListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_collections_api_v1_shop_admin_collections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCollectionListResponse"];
+                };
+            };
+        };
+    };
+    admin_create_collection_api_v1_shop_admin_collections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCollectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCollectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_update_collection_api_v1_shop_admin_collections__collection_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCollectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCollectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_collection_api_v1_shop_admin_collections__collection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_set_collection_items_api_v1_shop_admin_collections__collection_id__items_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionItemsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCollectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_reorder_collections_api_v1_shop_admin_collections_reorder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminProductCollectionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shop_home_api_v1_shop_home_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopHomeResponse"];
                 };
             };
         };

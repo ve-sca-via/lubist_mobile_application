@@ -1,138 +1,67 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  FlatList,
   Image,
+  LayoutAnimation,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { ClientStackParamList } from '@/navigation/navigation.types';
 import { RelatedProductsSection } from '@/features/client/components/RelatedProductsSection';
-import { useAuth } from '@/store/AuthContext';
+import { useCardCart } from '@/features/client/components/shop/ProductCard';
+import { OfferRow, PAGE_PADDING, ProductRow, SectionHeader } from '@/features/client/components/shop/ShopBlocks';
+import type { ClientStackParamList } from '@/navigation/navigation.types';
+import { resolveImageUrl } from '@/services/api/imageUrl';
 import {
-  discountLabel,
   effectivePrice,
   formatPrice,
+  isInStock,
   originalPrice,
-  productImageUri,
+  savingPercent,
   useAddFavoriteProduct,
-  useAddToProductCart,
   useFavoriteProducts,
   useProduct,
+  useProductBySlug,
   useProductCart,
   useRemoveFavoriteProduct,
+  useShopHome,
+  type Product,
 } from '@/services/api/hooks/useProductsAPI';
-
-const heroImg = require('@/assets/product/shampoo-hero.png');
-
-const colors = {
-  bg: '#FFFAF5',
-  white: '#FFFFFF',
-  headerBorder: '#F3F4F6',
-  heading: '#221A11',
-  gold: '#F89E07',
-  muted: '#5D5F5F',
-  text: '#534433',
-  border: '#F0E0D1',
-  inputBorder: '#D9C3AD',
-  sizeSelectedBg: 'rgba(248, 158, 7, 0.05)',
-  shareBorder: 'rgba(217, 195, 173, 0.3)',
-  readMore: 'rgba(93, 95, 95, 0.5)',
-};
+import { useReduceMotion } from '@/shared/hooks/useReduceMotion';
+import { useAuth } from '@/store/AuthContext';
+import { shopColors as c } from '@/theme/palette';
 
 type Navigation = NativeStackNavigationProp<ClientStackParamList>;
 type Route = RouteProp<ClientStackParamList, 'ProductDetail'>;
 
 export function ProductDetailScreen() {
   const navigation = useNavigation<Navigation>();
-  const route = useRoute<Route>();
-  const productId = route.params?.productId;
-  const fallbackName = route.params?.productName ?? 'Product';
+  const { params } = useRoute<Route>();
+  const byId = useProduct(params?.productId);
+  const bySlug = useProductBySlug(params?.productId ? undefined : params?.slug);
+  const query = params?.productId ? byId : bySlug;
+  const product = query.data?.product;
+  const cartCount = useProductCart().data?.item_count ?? 0;
 
-  const { isAuthenticated, user } = useAuth();
-  const canFavorite = isAuthenticated && !user?.guest;
-
-  const productQuery = useProduct(productId);
-  const product = productQuery.data?.product;
-
-  const cart = useProductCart();
-  const cartCount = cart.data?.item_count ?? 0;
-  const addToCart = useAddToProductCart();
-
-  const favoritesQuery = useFavoriteProducts(canFavorite);
-  const addFavorite = useAddFavoriteProduct();
-  const removeFavorite = useRemoveFavoriteProduct();
-  const isFavorited = !!product && favoritesQuery.data?.favorites.some((p) => p.id === product.id);
-  const isTogglingFavorite = addFavorite.isPending || removeFavorite.isPending;
-
-  const toggleFavorite = () => {
-    if (!product || isTogglingFavorite) return;
-    if (!canFavorite) {
-      navigation.navigate('Profile');
-      return;
-    }
-    if (isFavorited) removeFavorite.mutate(product.id);
-    else addFavorite.mutate(product.id);
-  };
-
-  const headerTitle = product?.brand ?? product?.name ?? fallbackName;
-  const heroUri = product ? productImageUri(product) : null;
-  const price = product ? effectivePrice(product) : null;
-  const original = product ? originalPrice(product) : null;
-  const discount = product ? discountLabel(product) : null;
-
-  const handleAddToBag = () => {
-    if (!product) return;
-    addToCart.mutate(
-      { product_id: product.id },
-      { onSuccess: () => navigation.navigate('Cart') },
-    );
-  };
-
-  if (productQuery.isLoading) {
-    return (
-      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, styles.centered]}>
-        <ActivityIndicator color={colors.gold} size="large" />
-      </SafeAreaView>
-    );
-  }
-
-  if (productQuery.isError || !product) {
-    return (
-      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <Pressable onPress={() => navigation.goBack()}>
-              <Ionicons color={colors.heading} name="arrow-back" size={24} />
-            </Pressable>
-            <Text style={styles.headerTitle}>{fallbackName}</Text>
-          </View>
-        </View>
-        <View style={styles.centered}>
-          <Text style={styles.errorText}>Couldn’t load this product.</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Pressable onPress={() => navigation.goBack()}>
-            <Ionicons color={colors.heading} name="arrow-back" size={24} />
-          </Pressable>
-          <Text style={styles.headerTitle}>{headerTitle}</Text>
-        </View>
-        <Pressable onPress={() => navigation.navigate('Cart')} style={styles.cartWrap}>
-          <Ionicons color={colors.heading} name="cart-outline" size={24} />
+  const header = (right?: ReactNode) => (
+    <View style={styles.header}>
+      <Pressable accessibilityLabel="Back" hitSlop={10} onPress={() => navigation.goBack()}>
+        <Ionicons color={c.ink} name="arrow-back" size={24} />
+      </Pressable>
+      <View style={styles.headerRight}>
+        {right}
+        <Pressable accessibilityLabel="Cart" hitSlop={10} onPress={() => navigation.navigate('Cart')}>
+          <Ionicons color={c.ink} name="bag-outline" size={24} />
           {cartCount > 0 ? (
             <View style={styles.cartBadge}>
               <Text style={styles.cartBadgeText}>{cartCount}</Text>
@@ -140,312 +69,375 @@ export function ProductDetailScreen() {
           ) : null}
         </Pressable>
       </View>
+    </View>
+  );
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.heroCard}>
-          <Image resizeMode="contain" source={heroUri ? { uri: heroUri } : heroImg} style={styles.heroImage} />
-          <Pressable
-            disabled={isTogglingFavorite}
-            hitSlop={8}
-            onPress={toggleFavorite}
-            style={styles.favFloat}
+  if (query.isLoading) {
+    return (
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+        {header()}
+        <ActivityIndicator color={c.accent} size="large" style={styles.loader} />
+      </SafeAreaView>
+    );
+  }
+  if (!product) {
+    return (
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+        {header()}
+        <Text style={styles.errorText}>Couldn’t load this product.</Text>
+      </SafeAreaView>
+    );
+  }
+  return <ProductPage header={header} product={product} />;
+}
+
+function ProductPage({ product, header }: { product: Product; header: (right?: ReactNode) => ReactNode }) {
+  const navigation = useNavigation<Navigation>();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
+  const cart = useCardCart();
+  const shop = useShopHome().data;
+
+  const { isAuthenticated, user } = useAuth();
+  const canFavorite = isAuthenticated && !user?.guest;
+  const favorites = useFavoriteProducts(canFavorite);
+  const addFavorite = useAddFavoriteProduct();
+  const removeFavorite = useRemoveFavoriteProduct();
+  const isFavorited = !!favorites.data?.favorites.some((p) => p.id === product.id);
+  const togglingFavorite = addFavorite.isPending || removeFavorite.isPending;
+  const toggleFavorite = () => {
+    if (togglingFavorite) return;
+    if (!canFavorite) navigation.navigate('Profile');
+    else if (isFavorited) removeFavorite.mutate(product.id);
+    else addFavorite.mutate(product.id);
+  };
+
+  const price = effectivePrice(product);
+  const original = originalPrice(product);
+  const saving = savingPercent(product);
+  const inStock = isInStock(product);
+  const quantity = cart.quantities.get(product.id) ?? 0;
+  const badge = product.badge_label || (product.is_b2b_price ? 'Your B2B price' : null);
+  const offers = shop?.offers ?? [];
+  const sameCollection = shop?.collections.find((col) => col.products.some((p) => p.id === product.id));
+  const siblings = sameCollection?.products.filter((p) => p.id !== product.id) ?? [];
+
+  // The bottom bar gains the price once the price block has scrolled away.
+  const scrollRef = useRef<ScrollView>(null);
+  const summaryTop = useRef(0);
+  const priceBottom = useRef(Number.POSITIVE_INFINITY);
+  const offersTop = useRef(0);
+  const [priceInBar, setPriceInBar] = useState(false);
+  const slide = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(slide, {
+      toValue: priceInBar ? 1 : 0,
+      duration: reduceMotion ? 0 : 200,
+      useNativeDriver: true,
+    }).start();
+  }, [priceInBar, reduceMotion, slide]);
+
+  const showPriceInBar = (next: boolean) => {
+    if (next === priceInBar) return;
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setPriceInBar(next);
+  };
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
+      {header(
+        <Pressable
+          accessibilityLabel={isFavorited ? 'Remove from saved' : 'Save'}
+          disabled={togglingFavorite}
+          hitSlop={10}
+          onPress={toggleFavorite}
+        >
+          <Ionicons color={isFavorited ? c.accent : c.ink} name={isFavorited ? 'heart' : 'heart-outline'} size={24} />
+        </Pressable>,
+      )}
+
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}
+        onScroll={(e) => showPriceInBar(e.nativeEvent.contentOffset.y > summaryTop.current + priceBottom.current)}
+        scrollEventThrottle={32}
+        showsVerticalScrollIndicator={false}
+      >
+        <Gallery product={product} inStock={inStock} />
+
+        <View
+          onLayout={(e) => {
+            summaryTop.current = e.nativeEvent.layout.y;
+          }}
+          style={styles.summary}
+        >
+          {badge ? <Text style={[styles.badge, !product.badge_label && styles.badgeB2b]}>{badge}</Text> : null}
+          <Text style={styles.brand}>{(product.brand || product.category).toUpperCase()}</Text>
+          <Text style={styles.name}>{product.name}</Text>
+          {product.short_description ? <Text style={styles.short}>{product.short_description}</Text> : null}
+
+          <View
+            onLayout={(e) => {
+              priceBottom.current = e.nativeEvent.layout.y + e.nativeEvent.layout.height;
+            }}
+            style={styles.priceBlock}
           >
-            <Ionicons
-              color={isFavorited ? colors.gold : colors.text}
-              name={isFavorited ? 'heart' : 'heart-outline'}
-              size={18}
-            />
-          </Pressable>
-        </View>
-
-        <Text style={styles.productTitle}>{product.name}</Text>
-
-        <View style={styles.priceRow}>
-          <Text style={styles.priceMain}>{price != null ? formatPrice(price) : '—'}</Text>
-          {original ? <Text style={styles.priceOriginal}>{formatPrice(original)}</Text> : null}
-          {discount ? <Text style={styles.priceDiscount}>{discount}</Text> : null}
-        </View>
-
-        {product.weight ? (
-          <>
-            <Text style={styles.sectionLabel}>Size</Text>
-            <View style={styles.sizeRow}>
-              <View style={[styles.sizeButton, styles.sizeButtonSelected]}>
-                <Text style={styles.sizeLabel}>{product.weight}</Text>
-                <Text style={styles.sizePrice}>{price != null ? formatPrice(price) : ''}</Text>
-              </View>
+            <View style={styles.priceRow}>
+              <Text style={styles.price}>{formatPrice(price)}</Text>
+              {original ? <Text style={styles.mrp}>MRP {formatPrice(original)}</Text> : null}
+              {saving ? <Text style={styles.off}>{saving}% off</Text> : null}
             </View>
-          </>
+            <Text style={styles.taxes}>Inclusive of all taxes</Text>
+          </View>
+          {product.best_offer ? (
+            <Pressable
+              onPress={() => scrollRef.current?.scrollTo({ y: offersTop.current - 12, animated: !reduceMotion })}
+              style={styles.offerPill}
+            >
+              <Text style={styles.offerPillText}>
+                Get it for <Text style={styles.bold}>{formatPrice(product.best_offer.final_price)}</Text> with{' '}
+                {product.best_offer.code} →
+              </Text>
+            </Pressable>
+          ) : null}
+          {!inStock ? <Text style={styles.soldOut}>Out of stock right now</Text> : null}
+        </View>
+
+        {offers.length > 0 ? (
+          <View
+            onLayout={(e) => {
+              offersTop.current = e.nativeEvent.layout.y;
+            }}
+            style={styles.section}
+          >
+            <SectionHeader title="Offers" />
+            <OfferRow offers={offers} price={price} />
+          </View>
         ) : null}
 
-        <View style={styles.descCard}>
-          <View style={styles.descHeader}>
-            <Text style={styles.descTitle}>Description</Text>
-            <Ionicons color={colors.muted} name="chevron-down" size={18} />
-          </View>
-          <Text style={styles.descBody}>
-            {product.description ?? product.short_description ?? 'No description available.'}
-          </Text>
-          {product.description ? <Text style={styles.readMore}>Read More</Text> : null}
-        </View>
+        <Details product={product} />
 
-        <RelatedProductsSection productId={product.id} />
+        {sameCollection && siblings.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader title={`More from ${sameCollection.title}`} />
+            <ProductRow cart={cart} products={siblings} />
+          </View>
+        ) : null}
+
+        <RelatedProductsSection cart={cart} productId={product.id} />
       </ScrollView>
 
-      <View style={styles.ctaShell}>
-        <Pressable disabled={addToCart.isPending} onPress={handleAddToBag}>
-          <LinearGradient
-            colors={['#865300', colors.gold]}
-            end={{ x: 1, y: 0 }}
-            start={{ x: 0, y: 0 }}
-            style={[styles.addToBag, addToCart.isPending && styles.addToBagDisabled]}
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        {priceInBar ? (
+          <Animated.View
+            style={[
+              styles.barPrice,
+              { opacity: slide, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] },
+            ]}
           >
-            {addToCart.isPending ? (
-              <ActivityIndicator color={colors.white} size="small" />
-            ) : (
-              <>
-                <Ionicons color={colors.white} name="bag-handle-outline" size={18} />
-                <Text style={styles.addToBagText}>
-                  ADD TO BAG{price != null ? ` - ${formatPrice(price)}` : ''}
-                </Text>
-              </>
-            )}
-          </LinearGradient>
+            <Text style={styles.barPriceText}>{formatPrice(price)}</Text>
+            {saving ? <Text style={styles.off}>{saving}% off</Text> : null}
+          </Animated.View>
+        ) : null}
+        <Pressable
+          disabled={!inStock || cart.busy.has(product.id)}
+          onPress={() => (quantity > 0 ? navigation.navigate('Cart') : cart.add(product))}
+          style={[styles.buy, (!inStock || cart.busy.has(product.id)) && styles.buyDisabled]}
+        >
+          {cart.busy.has(product.id) ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.buyText}>
+              {!inStock ? 'Out of stock' : quantity > 0 ? `Go to cart (${quantity})` : 'Add to cart'}
+            </Text>
+          )}
         </Pressable>
       </View>
     </SafeAreaView>
   );
 }
 
+function Gallery({ product, inStock }: { product: Product; inStock: boolean }) {
+  const { width } = useWindowDimensions();
+  const [index, setIndex] = useState(0);
+  const images = (product.image_urls ?? []).map((url) => resolveImageUrl(url)).filter((u): u is string => !!u);
+
+  if (images.length === 0) {
+    return (
+      <View style={[styles.slide, { width }]}>
+        <Text style={styles.initial}>{product.name.charAt(0)}</Text>
+      </View>
+    );
+  }
+  return (
+    <View>
+      <FlatList
+        data={images}
+        horizontal
+        pagingEnabled
+        keyExtractor={(uri, i) => `${i}-${uri}`}
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+        renderItem={({ item, index: i }) => (
+          <View style={[styles.slide, { width }]}>
+            <Image
+              accessibilityLabel={`${product.name}, photo ${i + 1} of ${images.length}`}
+              resizeMode="contain"
+              source={{ uri: item }}
+              style={[styles.slideImage, !inStock && styles.faded]}
+            />
+          </View>
+        )}
+      />
+      {images.length > 1 ? (
+        <View style={styles.dots}>
+          {images.map((uri, i) => (
+            <View key={`${i}-${uri}`} style={[styles.dot, i === index && styles.dotActive]} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Fold({ title, initiallyOpen = false, children }: { title: string; initiallyOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  return (
+    <View style={styles.fold}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => {
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setOpen(!open);
+        }}
+        style={styles.foldHead}
+      >
+        <Text style={styles.foldTitle}>{title}</Text>
+        <Ionicons color={c.muted} name={open ? 'chevron-up' : 'chevron-down'} size={20} />
+      </Pressable>
+      {open ? <View style={styles.foldBody}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** Collapsible details. No delivery or returns promises until the business confirms them. */
+function Details({ product }: { product: Product }) {
+  const description = product.description?.trim() || product.short_description?.trim();
+  const specs = [
+    ['Brand', product.brand],
+    ['Category', product.category],
+    ['Size', product.weight],
+    ['SKU', product.sku],
+  ].filter((row): row is [string, string] => !!row[1]?.trim());
+
+  return (
+    <View style={styles.section}>
+      {description ? (
+        <Fold initiallyOpen title="Details">
+          <Text style={styles.description}>{description}</Text>
+        </Fold>
+      ) : null}
+      {specs.length > 0 ? (
+        <Fold title="Specifications">
+          {specs.map(([label, value]) => (
+            <View key={label} style={styles.specRow}>
+              <Text style={styles.specLabel}>{label}</Text>
+              <Text style={styles.specValue}>{value}</Text>
+            </View>
+          ))}
+        </Fold>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: colors.bg,
-    flex: 1,
-  },
-  centered: {
-    alignItems: 'center',
-    flex: 1,
-    justifyContent: 'center',
-  },
-  errorText: {
-    color: colors.muted,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 16,
-  },
+  safeArea: { backgroundColor: c.page, flex: 1 },
+  loader: { marginTop: 80 },
+  errorText: { color: c.muted, fontFamily: 'Inter_400Regular', fontSize: 15, marginTop: 80, textAlign: 'center' },
   header: {
     alignItems: 'center',
-    backgroundColor: colors.white,
-    borderBottomColor: colors.headerBorder,
-    borderBottomWidth: 1,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 14,
+    paddingHorizontal: PAGE_PADDING,
+    paddingVertical: 10,
   },
-  headerLeft: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 16,
-  },
-  headerTitle: {
-    color: colors.heading,
-    fontFamily: 'Montserrat_700Bold',
-    fontSize: 20,
-    letterSpacing: -0.5,
-  },
-  cartWrap: {
-    height: 24,
-    width: 24,
-  },
+  headerRight: { alignItems: 'center', flexDirection: 'row', gap: 20 },
   cartBadge: {
     alignItems: 'center',
-    backgroundColor: colors.gold,
-    borderColor: colors.white,
-    borderRadius: 9999,
+    backgroundColor: c.accent,
+    borderColor: '#FFFFFF',
+    borderRadius: 10,
     borderWidth: 2,
     height: 20,
     justifyContent: 'center',
     minWidth: 20,
     paddingHorizontal: 3,
     position: 'absolute',
-    right: -8,
+    right: -9,
     top: -8,
   },
-  cartBadgeText: {
-    color: colors.white,
-    fontFamily: 'Montserrat_700Bold',
-    fontSize: 10,
-  },
-  scrollContent: {
-    paddingBottom: 120,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-  heroCard: {
-    backgroundColor: colors.white,
-    borderRadius: 8,
-    elevation: 2,
-    height: 320,
-    overflow: 'hidden',
-    position: 'relative',
-    shadowColor: 'rgba(44, 44, 44, 0.06)',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 16,
-  },
-  heroImage: {
-    height: '100%',
-    width: '100%',
-  },
-  favFloat: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderRadius: 12,
-    elevation: 3,
-    height: 40,
-    justifyContent: 'center',
-    position: 'absolute',
-    right: 12,
-    shadowColor: 'rgba(44, 44, 44, 0.1)',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    top: 12,
-    width: 40,
-  },
-  productTitle: {
-    color: colors.heading,
-    fontFamily: 'Poppins_500Medium',
-    fontSize: 16,
-    lineHeight: 19.2,
-    marginTop: 16,
-  },
-  priceRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-  },
-  priceMain: {
-    color: colors.heading,
-    fontFamily: 'Poppins_700Bold',
-    fontSize: 22,
-    letterSpacing: -0.44,
-  },
-  priceOriginal: {
-    color: colors.muted,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 16,
-    textDecorationLine: 'line-through',
-  },
-  priceDiscount: {
-    color: colors.gold,
+  cartBadgeText: { color: '#FFFFFF', fontFamily: 'Inter_700Bold', fontSize: 10 },
+  slide: { alignItems: 'center', aspectRatio: 1, backgroundColor: c.tile, justifyContent: 'center' },
+  slideImage: { height: '86%', width: '86%' },
+  faded: { opacity: 0.5 },
+  initial: { color: '#D1D5DB', fontFamily: 'Montserrat_600SemiBold', fontSize: 64 },
+  dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
+  dot: { backgroundColor: '#D4D4D4', borderRadius: 3, height: 6, width: 6 },
+  dotActive: { backgroundColor: c.ink, width: 16 },
+  summary: { gap: 6, paddingHorizontal: PAGE_PADDING, paddingTop: 16 },
+  badge: {
+    alignSelf: 'flex-start',
+    backgroundColor: c.ink,
+    borderRadius: 999,
+    color: '#FFFFFF',
     fontFamily: 'Inter_600SemiBold',
-    fontSize: 14,
-  },
-  sectionLabel: {
-    color: colors.heading,
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 14,
-  },
-  sizeRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-  },
-  sizeButton: {
-    borderColor: colors.inputBorder,
-    borderRadius: 2,
-    borderWidth: 1,
-    flex: 1,
-    gap: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  sizeButtonSelected: {
-    backgroundColor: colors.sizeSelectedBg,
-    borderColor: colors.gold,
-    borderWidth: 2,
-  },
-  sizeLabel: {
-    color: colors.heading,
-    fontFamily: 'Inter_700Bold',
-    fontSize: 14,
-  },
-  sizeLabelIdle: {
-    color: colors.muted,
-    fontFamily: 'Inter_500Medium',
-  },
-  sizePrice: {
-    color: colors.muted,
-    fontFamily: 'Inter_400Regular',
     fontSize: 11,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
-  blockTitle: {
-    color: colors.heading,
-    fontFamily: 'Montserrat_600SemiBold',
-    fontSize: 20,
-    letterSpacing: -0.2,
-    marginTop: 28,
-  },
-  descCard: {
-    backgroundColor: colors.white,
-    borderColor: colors.border,
-    borderRadius: 8,
-    borderWidth: 1,
-    gap: 8,
-    marginTop: 16,
-    padding: 16,
-  },
-  descHeader: {
+  badgeB2b: { backgroundColor: c.b2b },
+  brand: { color: c.muted, fontFamily: 'Inter_500Medium', fontSize: 12, letterSpacing: 0.6 },
+  name: { color: c.ink, fontFamily: 'Inter_600SemiBold', fontSize: 20, lineHeight: 27 },
+  short: { color: c.muted, fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 20 },
+  priceBlock: { gap: 2, marginTop: 6 },
+  priceRow: { alignItems: 'baseline', columnGap: 10, flexDirection: 'row', flexWrap: 'wrap' },
+  price: { color: c.ink, fontFamily: 'Inter_700Bold', fontSize: 24 },
+  mrp: { color: '#9CA3AF', fontFamily: 'Inter_400Regular', fontSize: 15, textDecorationLine: 'line-through' },
+  off: { color: c.save, fontFamily: 'Inter_600SemiBold', fontSize: 15 },
+  taxes: { color: c.muted, fontFamily: 'Inter_400Regular', fontSize: 12 },
+  offerPill: { alignSelf: 'flex-start', backgroundColor: c.saveBg, borderRadius: 8, marginTop: 4, paddingHorizontal: 10, paddingVertical: 6 },
+  offerPillText: { color: c.save, fontFamily: 'Inter_500Medium', fontSize: 14 },
+  bold: { fontFamily: 'Inter_700Bold' },
+  soldOut: { color: c.urgent, fontFamily: 'Inter_600SemiBold', fontSize: 14 },
+  section: { marginTop: 28 },
+  fold: { borderBottomColor: '#F0F0F0', borderBottomWidth: 1, marginHorizontal: PAGE_PADDING },
+  foldHead: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 16 },
+  foldTitle: { color: c.ink, fontFamily: 'Inter_700Bold', fontSize: 16 },
+  foldBody: { gap: 8, paddingBottom: 18 },
+  description: { color: '#3F3F3F', fontFamily: 'Inter_400Regular', fontSize: 14, lineHeight: 22 },
+  specRow: { flexDirection: 'row', gap: 12 },
+  specLabel: { color: c.muted, fontFamily: 'Inter_400Regular', fontSize: 14, width: 96 },
+  specValue: { color: c.ink, flex: 1, fontFamily: 'Inter_500Medium', fontSize: 14 },
+  bar: {
     alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  descTitle: {
-    color: colors.heading,
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 14,
-  },
-  descBody: {
-    color: colors.muted,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 16,
-    lineHeight: 26,
-  },
-  readMore: {
-    color: colors.readMore,
-    fontFamily: 'Inter_500Medium',
-    fontSize: 14,
-  },
-  ctaShell: {
-    backgroundColor: colors.bg,
-    borderTopColor: colors.shareBorder,
+    backgroundColor: '#FFFFFF',
+    borderTopColor: '#EFEFEF',
     borderTopWidth: 1,
     bottom: 0,
+    flexDirection: 'row',
+    gap: 14,
     left: 0,
-    paddingBottom: 28,
-    paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingHorizontal: PAGE_PADDING,
+    paddingTop: 12,
     position: 'absolute',
     right: 0,
   },
-  addToBag: {
-    alignItems: 'center',
-    borderRadius: 4,
-    flexDirection: 'row',
-    gap: 10,
-    justifyContent: 'center',
-    minHeight: 54,
-    paddingVertical: 16,
-  },
-  addToBagDisabled: {
-    opacity: 0.7,
-  },
-  addToBagText: {
-    color: colors.white,
-    fontFamily: 'Inter_700Bold',
-    fontSize: 14,
-    letterSpacing: 0.5,
-  },
+  barPrice: { gap: 1 },
+  barPriceText: { color: c.ink, fontFamily: 'Inter_700Bold', fontSize: 18 },
+  buy: { alignItems: 'center', backgroundColor: c.accent, borderRadius: 12, flex: 1, height: 50, justifyContent: 'center' },
+  buyDisabled: { opacity: 0.5 },
+  buyText: { color: '#FFFFFF', fontFamily: 'Inter_700Bold', fontSize: 15 },
 });

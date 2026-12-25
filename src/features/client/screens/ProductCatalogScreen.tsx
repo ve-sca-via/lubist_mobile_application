@@ -1,121 +1,236 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, StackActions, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { memo, useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
+  Linking,
   Platform,
   Pressable,
+  RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { ClientStackParamList } from '@/navigation/navigation.types';
-import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
-import { usePendingIds } from '@/shared/hooks/usePendingIds';
+import { parseBannerLink } from '@/features/client/bannerLinks';
+import { ProductCard, useCardCart } from '@/features/client/components/shop/ProductCard';
 import {
-  Product,
-  discountLabel,
-  effectivePrice,
-  formatPrice,
-  originalPrice,
-  productImageUri,
-  useAddToProductCart,
+  BannerCarousel,
+  CategoryTiles,
+  CollectionSection,
+  OfferRow,
+  PAGE_PADDING,
+  SectionHeader,
+} from '@/features/client/components/shop/ShopBlocks';
+import { FilterSheet, SORTS, SortSheet, appliedCount } from '@/features/client/components/shop/ShopSheets';
+import type { ClientStackParamList } from '@/navigation/navigation.types';
+import {
   useProductCart,
-  useProducts,
+  useProductPages,
+  useShopHome,
+  type Product,
+  type ProductFilters,
+  type ProductSort,
+  type ShopBanner,
 } from '@/services/api/hooks/useProductsAPI';
-
-const productFallback = require('@/assets/catalog/loreal.png');
-
-const colors = {
-  bg: '#FFFAF5',
-  white: '#FFFFFF',
-  border: '#F3F4F6',
-  heading: '#221A11',
-  text: '#534433',
-  gold: '#F89E07',
-  orange: '#F97316',
-  searchBorder: '#E7D7C9',
-  placeholder: 'rgba(83, 68, 51, 0.5)',
-  size: '#9CA3AF',
-  strike: '#9E9E9E',
-  sale: '#111827',
-  discount: '#27AE60',
-  card: '#FFF6EC',
-};
+import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { shopColors as c } from '@/theme/palette';
 
 type Navigation = NativeStackNavigationProp<ClientStackParamList>;
 type Route = RouteProp<ClientStackParamList, 'ProductCatalog'>;
 
+const GRID_GAP = 12;
+const BAR_HEIGHT = 56;
+
 export function ProductCatalogScreen() {
-  const navigation = useNavigation<Navigation>();
-  const route = useRoute<Route>();
-  const category = route.params?.category;
-  const initialSearch = route.params?.search ?? '';
-  const title = category ?? (initialSearch ? `“${initialSearch}”` : 'All Products');
-
-  const [search, setSearch] = useState(initialSearch);
-  const debouncedSearch = useDebouncedValue(search);
-  const productsQuery = useProducts({ category, search: debouncedSearch });
-  const products = productsQuery.data?.products ?? [];
-
-  const cart = useProductCart();
-  const cartCount = cart.data?.item_count ?? 0;
-  // Stable callbacks (mutate, not the mutation object) so memoized cards don't
-  // re-render on every keystroke in the search box.
-  const { mutateAsync: addToCart } = useAddToProductCart();
-  const pending = usePendingIds();
-  const { add: markPending, remove: clearPending } = pending;
-  const addProduct = useCallback(
-    (product: Product) => {
-      markPending(product.id);
-      // Errors were silent before too (mutate with no handlers); keep it that way.
-      addToCart({ product_id: product.id })
-        .catch(() => {})
-        .finally(() => clearPending(product.id));
-    },
-    [addToCart, markPending, clearPending],
+  const { params } = useRoute<Route>();
+  const insets = useSafeAreaInsets();
+  return (
+    <ShopView
+      bottomInset={insets.bottom}
+      canGoBack
+      initialBrand={params?.brand}
+      initialCategory={params?.category}
+      initialSearch={params?.search}
+    />
   );
+}
 
-  const openProduct = useCallback(
-    (product: Product) =>
-      navigation.navigate('ProductDetail', {
-        productId: product.id,
-        productName: product.brand ?? product.name,
-      }),
+/**
+ * The shop. With nothing chosen it is the shop home: the admin's banners,
+ * offers, category tiles and collections, then every product. Choosing a
+ * category, searching, sorting or filtering turns it into a listing.
+ */
+export function ShopView({
+  bottomInset,
+  canGoBack = false,
+  initialCategory,
+  initialSearch,
+  initialBrand,
+}: {
+  /** Space the screen's bottom edge takes: the tab bar, or the phone's home indicator. */
+  bottomInset: number;
+  canGoBack?: boolean;
+  initialCategory?: string;
+  initialSearch?: string;
+  initialBrand?: string;
+}) {
+  const navigation = useNavigation<Navigation>();
+  const focused = useIsFocused();
+  const { width } = useWindowDimensions();
+  const columns = width >= 600 ? 3 : 2;
+  const cardWidth = (width - PAGE_PADDING * 2 - GRID_GAP * (columns - 1)) / columns;
+
+  const [category, setCategory] = useState(initialCategory);
+  const [searchText, setSearchText] = useState(initialSearch ?? '');
+  const search = useDebouncedValue(searchText.trim());
+  const [sort, setSort] = useState<ProductSort>('relevance');
+  const [narrow, setNarrow] = useState<ProductFilters>(() => (initialBrand ? { brands: [initialBrand] } : {}));
+  const [sheet, setSheet] = useState<'sort' | 'filter' | null>(null);
+
+  const filters = useMemo<ProductFilters>(
+    () => ({ ...narrow, category, search: search || undefined, sort }),
+    [narrow, category, search, sort],
+  );
+  const filtered = appliedCount(narrow);
+  const isHome = !category && !search && sort === 'relevance' && filtered === 0;
+
+  const shop = useShopHome();
+  const pages = useProductPages(filters);
+  const products = useMemo(() => pages.data?.pages.flatMap((page) => page.products) ?? [], [pages.data]);
+  const total = pages.data?.pages[0]?.total ?? null;
+  const cart = useCardCart();
+  const cartCount = useProductCart().data?.item_count ?? 0;
+
+  const openListing = useCallback(
+    (params: ClientStackParamList['ProductCatalog']) =>
+      navigation.dispatch(StackActions.push('ProductCatalog', params)),
     [navigation],
   );
+  const openCategory = useCallback((name: string) => openListing({ category: name }), [openListing]);
+
+  const openBanner = useCallback(
+    (banner: ShopBanner) => {
+      const raw = banner.link_url?.trim();
+      if (!raw) return;
+      if (/^https?:\/\//i.test(raw)) {
+        Linking.openURL(raw).catch(() => {});
+        return;
+      }
+      const target = parseBannerLink(raw);
+      if (target?.type === 'product') navigation.navigate('ProductDetail', { productId: target.id, slug: target.slug });
+      else if (target?.type === 'catalog') openListing(target);
+      else if (target?.type === 'offers') navigation.navigate('Offers');
+      else if (target?.type === 'salon')
+        navigation.navigate('SalonDetails', { salon: { id: target.id, name: '', location: '', rating: '' } });
+    },
+    [navigation, openListing],
+  );
+
+  const clearAll = () => {
+    setNarrow({});
+    setSearchText('');
+    setSort('relevance');
+  };
 
   const renderProduct = useCallback(
     ({ item }: { item: Product }) => (
-      <CatalogProductCard
-        adding={pending.ids.has(item.id)}
-        onAdd={addProduct}
-        onOpen={openProduct}
+      <ProductCard
         product={item}
+        width={cardWidth}
+        quantity={cart.quantities.get(item.id) ?? 0}
+        busy={cart.busy.has(item.id)}
+        onOpen={cart.open}
+        onAdd={cart.add}
+        onDecrease={cart.decrease}
       />
     ),
-    [pending.ids, addProduct, openProduct],
+    [cardWidth, cart],
   );
 
-  const showGrid = !productsQuery.isLoading && !productsQuery.isError && products.length > 0;
+  const home = shop.data;
+  const categories = home?.categories ?? [];
+  const heading = category ?? (search ? `Results for “${search}”` : 'All products');
+
+  const header = (
+    <View style={styles.headerBlocks}>
+      {isHome && home ? (
+        <>
+          <BannerCarousel active={focused} banners={home.banners} onPress={openBanner} />
+          {home.offers.length > 0 ? (
+            <View>
+              <SectionHeader subtitle="Apply the code at checkout" title="Offers for you" />
+              <OfferRow offers={home.offers} />
+            </View>
+          ) : null}
+          <CategoryTiles categories={categories} onPress={openCategory} />
+          {home.collections.map((collection) => (
+            <CollectionSection cart={cart} collection={collection} key={collection.id} onCategory={openCategory} />
+          ))}
+        </>
+      ) : !isHome && categories.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
+          {[undefined, ...categories.map((cat) => cat.name)].map((name) => {
+            const selected = name === category;
+            return (
+              <Pressable
+                accessibilityState={{ selected }}
+                key={name ?? 'all'}
+                onPress={() => setCategory(name)}
+                style={[styles.pill, selected && styles.pillSelected]}
+              >
+                <Text style={[styles.pillText, selected && styles.pillTextSelected]}>{name ?? 'All'}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+      <View style={styles.listingHead}>
+        <Text numberOfLines={1} style={styles.listingTitle}>
+          {heading}
+        </Text>
+        {total != null ? (
+          <Text style={styles.count}>
+            {total} {total === 1 ? 'product' : 'products'}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Pressable onPress={() => navigation.goBack()}>
-            <Ionicons color={colors.heading} name="arrow-back" size={24} />
+      <View style={styles.topBar}>
+        {canGoBack ? (
+          <Pressable accessibilityLabel="Back" hitSlop={10} onPress={() => navigation.goBack()}>
+            <Ionicons color={c.ink} name="arrow-back" size={24} />
           </Pressable>
-          <Text style={styles.headerTitle}>{title}</Text>
+        ) : null}
+        <View style={styles.search}>
+          <Ionicons color={c.muted} name="search-outline" size={18} />
+          <TextInput
+            accessibilityLabel="Search products"
+            onChangeText={setSearchText}
+            placeholder="Search products and brands"
+            placeholderTextColor="#9CA3AF"
+            returnKeyType="search"
+            style={styles.searchInput}
+            value={searchText}
+          />
+          {searchText ? (
+            <Pressable accessibilityLabel="Clear search" hitSlop={10} onPress={() => setSearchText('')}>
+              <Ionicons color={c.muted} name="close-circle" size={18} />
+            </Pressable>
+          ) : null}
         </View>
-        <Pressable onPress={() => navigation.navigate('Cart')} style={styles.cartWrap}>
-          <Ionicons color={colors.heading} name="cart-outline" size={24} />
+        <Pressable accessibilityLabel="Cart" hitSlop={10} onPress={() => navigation.navigate('Cart')}>
+          <Ionicons color={c.ink} name="bag-outline" size={24} />
           {cartCount > 0 ? (
             <View style={styles.cartBadge}>
               <Text style={styles.cartBadgeText}>{cartCount}</Text>
@@ -124,291 +239,159 @@ export function ProductCatalogScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.searchSection}>
-        <View style={styles.searchInput}>
-          <Ionicons color={colors.text} name="search-outline" size={18} />
-          <TextInput
-            onChangeText={setSearch}
-            placeholder="Search products, brands..."
-            placeholderTextColor={colors.placeholder}
-            returnKeyType="search"
-            style={styles.searchText}
-            value={search}
+      <FlatList
+        key={columns}
+        data={products}
+        keyExtractor={productKey}
+        renderItem={renderProduct}
+        numColumns={columns}
+        columnWrapperStyle={styles.gridRow}
+        contentContainerStyle={[styles.listContent, { paddingBottom: bottomInset + BAR_HEIGHT + 24 }]}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          pages.isLoading ? (
+            <ActivityIndicator color={c.accent} size="large" style={styles.loader} />
+          ) : pages.isError ? (
+            <Text style={styles.empty}>Couldn’t load products. Pull down to try again.</Text>
+          ) : (
+            <View style={styles.emptyBox}>
+              <Text style={styles.empty}>No products match.</Text>
+              {filtered > 0 || search ? (
+                <Pressable onPress={clearAll} style={styles.emptyButton}>
+                  <Text style={styles.emptyButtonText}>Clear filters</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          )
+        }
+        ListFooterComponent={
+          pages.isFetchingNextPage ? <ActivityIndicator color={c.accent} style={styles.loader} /> : null
+        }
+        onEndReached={() => {
+          if (pages.hasNextPage && !pages.isFetchingNextPage) pages.fetchNextPage();
+        }}
+        onEndReachedThreshold={0.6}
+        refreshControl={
+          <RefreshControl
+            colors={[c.accent]}
+            onRefresh={() => {
+              shop.refetch();
+              pages.refetch();
+            }}
+            refreshing={pages.isRefetching && !pages.isFetchingNextPage}
           />
-        </View>
-        <Pressable style={styles.filterButton}>
-          <Ionicons color={colors.white} name="options-outline" size={16} />
+        }
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+      />
+
+      <View style={[styles.bar, { bottom: bottomInset }]}>
+        <Pressable onPress={() => setSheet('sort')} style={styles.barButton}>
+          <Ionicons color={c.ink} name="swap-vertical" size={18} />
+          <View>
+            <Text style={styles.barLabel}>Sort</Text>
+            <Text style={styles.barValue}>{SORTS[sort]}</Text>
+          </View>
+        </Pressable>
+        <View style={styles.barDivider} />
+        <Pressable onPress={() => setSheet('filter')} style={styles.barButton}>
+          <Ionicons color={c.ink} name="options-outline" size={18} />
+          <View>
+            <Text style={styles.barLabel}>Filter</Text>
+            <Text style={styles.barValue}>{filtered ? `${filtered} applied` : 'None'}</Text>
+          </View>
         </Pressable>
       </View>
 
-      {/* Up to 50 products: virtualized 3-column grid; the heading is the header. */}
-      <FlatList
-        data={showGrid ? products : EMPTY_PRODUCTS}
-        keyExtractor={productKey}
-        renderItem={renderProduct}
-        numColumns={3}
-        columnWrapperStyle={styles.gridRow}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        initialNumToRender={9}
-        maxToRenderPerBatch={9}
-        windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
-        ListHeaderComponent={
-          <>
-            <Text style={[styles.sectionTitle, styles.productsHeading]}>OUR PRODUCTS</Text>
-            {showGrid ? <View style={styles.gridTop} /> : null}
-          </>
-        }
-        ListEmptyComponent={
-          productsQuery.isLoading ? (
-            <ActivityIndicator color={colors.gold} size="large" style={styles.loader} />
-          ) : productsQuery.isError ? (
-            <Text style={styles.emptyText}>Couldn’t load products. Please try again.</Text>
-          ) : (
-            <Text style={styles.emptyText}>No products found.</Text>
-          )
-        }
-      />
+      <SortSheet onChange={setSort} onClose={() => setSheet(null)} value={sort} visible={sheet === 'sort'} />
+      <FilterSheet filters={filters} onApply={setNarrow} onClose={() => setSheet(null)} visible={sheet === 'filter'} />
     </SafeAreaView>
   );
 }
 
-const EMPTY_PRODUCTS: Product[] = [];
-
 const productKey = (product: Product) => product.id;
 
-/** One grid cell; memoized so search typing / cart updates don't re-render the grid. */
-const CatalogProductCard = memo(function CatalogProductCard({
-  product,
-  adding,
-  onOpen,
-  onAdd,
-}: {
-  product: Product;
-  adding: boolean;
-  onOpen: (product: Product) => void;
-  onAdd: (product: Product) => void;
-}) {
-  const original = originalPrice(product);
-  const discount = discountLabel(product);
-  const uri = productImageUri(product);
-  return (
-    <Pressable onPress={() => onOpen(product)} style={styles.card}>
-      <Image
-        resizeMode="cover"
-        source={uri ? { uri } : productFallback}
-        style={styles.productImage}
-      />
-      <Text style={styles.productBrand}>{product.brand ?? product.name}</Text>
-      <Text numberOfLines={2} style={styles.productDesc}>
-        {product.short_description ?? product.name}
-      </Text>
-      {product.weight ? <Text style={styles.productSize}>{product.weight}</Text> : null}
-
-      <View style={styles.priceRow}>
-        {original ? <Text style={styles.priceOriginal}>{formatPrice(original)}</Text> : null}
-        <Text style={styles.priceSale}>{formatPrice(effectivePrice(product))}</Text>
-        {discount ? <Text style={styles.priceDiscount}>{discount}</Text> : null}
-      </View>
-
-      <Pressable disabled={adding} onPress={() => onAdd(product)} style={styles.addButton}>
-        <Text style={styles.addText}>Add</Text>
-        <Ionicons color={colors.white} name="bag-add-outline" size={11} />
-      </Pressable>
-    </Pressable>
-  );
-});
-
 const styles = StyleSheet.create({
-  safeArea: {
-    backgroundColor: colors.bg,
+  safeArea: { backgroundColor: c.page, flex: 1 },
+  topBar: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    paddingBottom: 8,
+    paddingHorizontal: PAGE_PADDING,
+    paddingTop: 6,
+  },
+  search: {
+    alignItems: 'center',
+    backgroundColor: c.chip,
+    borderRadius: 999,
     flex: 1,
-  },
-  header: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderBottomColor: colors.border,
-    borderBottomWidth: 1,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 14,
+    gap: 8,
+    height: 42,
+    paddingHorizontal: 14,
   },
-  headerLeft: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 16,
-  },
-  headerTitle: {
-    color: colors.heading,
-    fontFamily: 'Montserrat_700Bold',
-    fontSize: 20,
-    letterSpacing: -0.5,
-  },
-  cartWrap: {
-    height: 24,
-    width: 24,
-  },
+  searchInput: { color: c.ink, flex: 1, fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 0 },
   cartBadge: {
     alignItems: 'center',
-    backgroundColor: colors.gold,
-    borderColor: colors.white,
-    borderRadius: 9999,
+    backgroundColor: c.accent,
+    borderColor: '#FFFFFF',
+    borderRadius: 10,
     borderWidth: 2,
     height: 20,
     justifyContent: 'center',
     minWidth: 20,
     paddingHorizontal: 3,
     position: 'absolute',
-    right: -8,
+    right: -9,
     top: -8,
   },
-  cartBadgeText: {
-    color: colors.white,
-    fontFamily: 'Montserrat_700Bold',
-    fontSize: 10,
-  },
-  searchSection: {
-    alignItems: 'center',
-    backgroundColor: colors.white,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    elevation: 2,
+  cartBadgeText: { color: '#FFFFFF', fontFamily: 'Inter_700Bold', fontSize: 10 },
+  listContent: { paddingTop: 4 },
+  headerBlocks: { gap: 24, paddingBottom: 12 },
+  pills: { gap: 8, paddingHorizontal: PAGE_PADDING },
+  pill: { backgroundColor: c.chip, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  pillSelected: { backgroundColor: c.ink },
+  pillText: { color: c.ink, fontFamily: 'Inter_500Medium', fontSize: 13 },
+  pillTextSelected: { color: '#FFFFFF' },
+  listingHead: {
+    alignItems: 'baseline',
     flexDirection: 'row',
     gap: 12,
-    paddingBottom: 16,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    shadowColor: 'rgba(0, 0, 0, 0.05)',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 1,
-    shadowRadius: 2,
+    justifyContent: 'space-between',
+    paddingHorizontal: PAGE_PADDING,
   },
-  searchInput: {
-    alignItems: 'center',
-    borderColor: colors.searchBorder,
-    borderRadius: 9999,
-    borderWidth: 1,
-    flex: 1,
-    flexDirection: 'row',
-    gap: 10,
-    height: 44,
-    paddingHorizontal: 16,
-  },
-  searchText: {
-    color: colors.text,
-    flex: 1,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 16,
-  },
-  filterButton: {
-    alignItems: 'center',
-    backgroundColor: colors.orange,
-    borderRadius: 9999,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
-  scrollContent: {
-    paddingBottom: 40,
-    paddingTop: 20,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontFamily: 'Inter_700Bold',
-    fontSize: 14,
-    letterSpacing: 1.1,
-    paddingHorizontal: 20,
-  },
-  productsHeading: {
-    marginTop: 28,
-  },
-  loader: {
-    marginTop: 40,
-  },
-  emptyText: {
-    color: colors.text,
+  listingTitle: { color: c.ink, flexShrink: 1, fontFamily: 'Montserrat_700Bold', fontSize: 18 },
+  count: { color: c.muted, fontFamily: 'Inter_400Regular', fontSize: 13 },
+  gridRow: { gap: GRID_GAP, marginBottom: 20, paddingHorizontal: PAGE_PADDING },
+  loader: { marginVertical: 24 },
+  emptyBox: { alignItems: 'center', gap: 12 },
+  empty: {
+    color: c.muted,
     fontFamily: 'Inter_400Regular',
     fontSize: 14,
-    paddingHorizontal: 20,
+    paddingHorizontal: PAGE_PADDING,
     paddingTop: 24,
+    textAlign: 'center',
   },
-  // FlatList grid: the old wrapping grid's side padding goes on each row and
-  // its top padding becomes a spacer at the end of the list header.
-  gridRow: {
-    paddingHorizontal: 8,
-  },
-  gridTop: {
-    height: 12,
-  },
-  card: {
-    borderColor: colors.border,
-    borderWidth: 1,
-    gap: 2,
-    padding: 8,
-    width: '33.333%',
-  },
-  productImage: {
-    backgroundColor: colors.card,
-    borderRadius: 6,
-    height: 96,
-    marginBottom: 6,
-    width: '100%',
-  },
-  productBrand: {
-    color: colors.heading,
-    fontFamily: 'Poppins_700Bold',
-    fontSize: 11,
-  },
-  productDesc: {
-    color: colors.text,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 9,
-    lineHeight: 13.5,
-  },
-  productSize: {
-    color: colors.size,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 9,
-    marginTop: 2,
-  },
-  priceRow: {
-    alignItems: 'center',
+  emptyButton: { backgroundColor: c.ink, borderRadius: 10, paddingHorizontal: 18, paddingVertical: 10 },
+  emptyButtonText: { color: '#FFFFFF', fontFamily: 'Inter_700Bold', fontSize: 13 },
+  bar: {
+    backgroundColor: '#FFFFFF',
+    borderTopColor: '#EFEFEF',
+    borderTopWidth: 1,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 4,
-    paddingVertical: 4,
+    height: BAR_HEIGHT,
+    left: 0,
+    position: 'absolute',
+    right: 0,
   },
-  priceOriginal: {
-    color: colors.strike,
-    fontFamily: 'Inter_400Regular',
-    fontSize: 10,
-    textDecorationLine: 'line-through',
-  },
-  priceSale: {
-    color: colors.sale,
-    fontFamily: 'Inter_700Bold',
-    fontSize: 10,
-  },
-  priceDiscount: {
-    color: colors.discount,
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: 9,
-  },
-  addButton: {
-    alignItems: 'center',
-    backgroundColor: colors.gold,
-    borderRadius: 4,
-    flexDirection: 'row',
-    gap: 4,
-    justifyContent: 'center',
-    marginTop: 4,
-    paddingVertical: 6,
-  },
-  addText: {
-    color: colors.white,
-    fontFamily: 'Montserrat_700Bold',
-    fontSize: 9,
-  },
+  barButton: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 10, justifyContent: 'center' },
+  barDivider: { backgroundColor: '#EFEFEF', marginVertical: 12, width: 1 },
+  barLabel: { color: c.ink, fontFamily: 'Inter_700Bold', fontSize: 13 },
+  barValue: { color: c.muted, fontFamily: 'Inter_400Regular', fontSize: 11 },
 });

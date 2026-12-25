@@ -10,3 +10,25 @@ export const palette = {
   muted: '#78716C',
   border: '#E7D7C9',
 };
+
+/**
+ * The shop's colours, the same values as the web shop's `--color-shop-*`.
+ * `urgent` (orange-700) is for countdowns and flash deals: it passes AA on
+ * white and on `cream`.
+ */
+export const shopColors = {
+  page: '#FFFFFF',
+  ink: '#1A1A1A',
+  muted: '#6B6B6B',
+  tile: '#F6F4F1',
+  chip: '#F2F2F2',
+  cream: '#FFF7EC',
+  tear: '#FED7AA',
+  accent: '#F89E07',
+  accentTint: '#FEF3E2',
+  save: '#0F7A3D',
+  saveBg: '#E8F6EE',
+  urgent: '#C2410C',
+  b2b: '#2563EB',
+  line: '#E6E6E6',
+};

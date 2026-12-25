@@ -95,9 +95,12 @@ export type ClientStackParamList = {
   ProductCatalog: {
     category?: string;
     search?: string;
+    brand?: string;
   };
   ProductDetail: {
     productId?: string;
+    /** Banner links from the web shop name products by slug. */
+    slug?: string;
     productName?: string;
   };
   Cart: undefined;
