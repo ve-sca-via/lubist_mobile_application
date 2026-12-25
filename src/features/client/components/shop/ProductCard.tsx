@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { ClientStackParamList } from '@/navigation/navigation.types';
@@ -24,7 +24,7 @@ import { shopColors as c } from '@/theme/palette';
 type Navigation = NativeStackNavigationProp<ClientStackParamList>;
 
 export interface CardCart {
-  quantities: ReadonlyMap<string, number>;
+  lines: ReadonlyMap<string, { quantity: number }>;
   busy: ReadonlySet<string>;
   open: (product: Product) => void;
   add: (product: Product) => void;
@@ -52,10 +52,10 @@ export function useCardCart(): CardCart {
     () => new Map((items ?? []).map((item) => [item.product_id, item])),
     [items],
   );
-  const quantities = useMemo(
-    () => new Map([...lines].map(([id, line]) => [id, line.quantity])),
-    [lines],
-  );
+  // Read through a ref so `decrease` stays stable and a cart refetch only
+  // re-renders the cards whose count changed.
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
 
   const run = useCallback(
     (product: Product, request: () => Promise<unknown>) => {
@@ -78,10 +78,10 @@ export function useCardCart(): CardCart {
   );
   const decrease = useCallback(
     (product: Product) => {
-      const line = lines.get(product.id);
+      const line = linesRef.current.get(product.id);
       if (line) run(product, () => updateItem({ itemId: line.id, quantity: line.quantity - 1 }));
     },
-    [run, updateItem, lines],
+    [run, updateItem],
   );
   const open = useCallback(
     (product: Product) =>
@@ -94,8 +94,8 @@ export function useCardCart(): CardCart {
   );
 
   return useMemo(
-    () => ({ quantities, busy: pending.ids, open, add, decrease }),
-    [quantities, pending.ids, open, add, decrease],
+    () => ({ lines, busy: pending.ids, open, add, decrease }),
+    [lines, pending.ids, open, add, decrease],
   );
 }
 
@@ -128,6 +128,7 @@ export const ProductCard = memo(function ProductCard({
   const inStock = isInStock(product);
   const badge = product.badge_label || (product.is_b2b_price ? 'B2B price' : null);
   const offer = product.best_offer;
+  const canAdd = !busy && inStock;
 
   return (
     <Pressable
@@ -168,13 +169,15 @@ export const ProductCard = memo(function ProductCard({
       ) : null}
 
       <View style={styles.actions}>
+        {/* The buttons ignore taps rather than use `disabled`: a disabled
+            Pressable hands the touch to the card, which opens the product. */}
         {quantity > 0 ? (
           <View style={styles.stepper}>
             <Pressable
               accessibilityLabel={`One less ${product.name}`}
-              disabled={busy}
+              accessibilityState={{ disabled: busy }}
               hitSlop={6}
-              onPress={() => onDecrease(product)}
+              onPress={() => !busy && onDecrease(product)}
               style={styles.stepperButton}
             >
               <Ionicons color={c.accent} name="remove" size={16} />
@@ -182,9 +185,9 @@ export const ProductCard = memo(function ProductCard({
             <Text style={styles.stepperCount}>{quantity}</Text>
             <Pressable
               accessibilityLabel={`One more ${product.name}`}
-              disabled={busy || !inStock}
+              accessibilityState={{ disabled: !canAdd }}
               hitSlop={6}
-              onPress={() => onAdd(product)}
+              onPress={() => canAdd && onAdd(product)}
               style={styles.stepperButton}
             >
               <Ionicons color={c.accent} name="add" size={16} />
@@ -193,9 +196,9 @@ export const ProductCard = memo(function ProductCard({
         ) : (
           <Pressable
             accessibilityLabel={`Add ${product.name} to cart`}
-            disabled={busy || !inStock}
-            onPress={() => onAdd(product)}
-            style={[styles.add, (busy || !inStock) && styles.addDisabled]}
+            accessibilityState={{ disabled: !canAdd }}
+            onPress={() => canAdd && onAdd(product)}
+            style={[styles.add, !canAdd && styles.addDisabled]}
           >
             <Text style={styles.addText}>{inStock ? 'Add' : 'Sold out'}</Text>
           </Pressable>

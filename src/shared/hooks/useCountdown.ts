@@ -1,22 +1,31 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Milliseconds left until `endsAt` (never below zero), ticking once a second;
- * null when there is no end. Dates are ISO instants, so the phone's clock and
- * time zone are what count.
+ * Milliseconds left until `endsAt` (never below zero); null when there is no
+ * end. Ticks once a second only inside the last `windowMs`, the part a caller
+ * shows, and before that sleeps until the window opens. Dates are ISO
+ * instants, so the phone's clock and time zone are what count.
  */
-export function useCountdown(endsAt: string | null | undefined): number | null {
+export function useCountdown(endsAt: string | null | undefined, windowMs = Infinity): number | null {
   const end = endsAt ? Date.parse(endsAt) : Number.NaN;
   const [now, setNow] = useState(Date.now);
-  const running = !Number.isNaN(end) && end > now;
+  const left = Number.isNaN(end) ? null : Math.max(0, end - now);
+  const ticking = left != null && left > 0 && left <= windowMs;
+  const sleepMs = left != null && left > windowMs ? left - windowMs : null;
 
   useEffect(() => {
-    if (!running) return undefined;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [running]);
+    const tick = () => setNow(Date.now());
+    if (ticking) {
+      const timer = setInterval(tick, 1000);
+      return () => clearInterval(timer);
+    }
+    if (sleepMs == null) return undefined;
+    // setTimeout overflows past ~24.8 days; a far deadline just wakes early.
+    const timer = setTimeout(tick, Math.min(sleepMs, 2_000_000_000));
+    return () => clearTimeout(timer);
+  }, [ticking, sleepMs]);
 
-  return Number.isNaN(end) ? null : Math.max(0, end - now);
+  return left;
 }
 
 /** Hours are not wrapped into days: "47h 05m" reads better on a 48-hour deal. */

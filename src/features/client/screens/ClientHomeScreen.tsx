@@ -154,13 +154,12 @@ export function ClientHomeScreen() {
   const handleBannerPress = (banner: Banner) => {
     const raw = banner.link_url?.trim();
     if (!raw) return;
-    if (/^https?:\/\//i.test(raw)) {
-      Linking.openURL(raw).catch(() => {});
-      return;
-    }
     const target = parseBannerLink(raw);
     if (!target) return;
     switch (target.type) {
+      case 'url':
+        Linking.openURL(target.url).catch(() => {});
+        break;
       case 'offers':
         openOffers();
         break;

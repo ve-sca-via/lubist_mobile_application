@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Animated,
   FlatList,
   Image,
   LayoutAnimation,
@@ -18,8 +17,9 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RelatedProductsSection } from '@/features/client/components/RelatedProductsSection';
+import { CartButton } from '@/features/client/components/shop/CartButton';
 import { useCardCart } from '@/features/client/components/shop/ProductCard';
-import { OfferRow, PAGE_PADDING, ProductRow, SectionHeader } from '@/features/client/components/shop/ShopBlocks';
+import { Dots, OfferRow, PAGE_PADDING, ProductRow, SectionHeader } from '@/features/client/components/shop/ShopBlocks';
 import type { ClientStackParamList } from '@/navigation/navigation.types';
 import { resolveImageUrl } from '@/services/api/imageUrl';
 import {
@@ -32,7 +32,6 @@ import {
   useFavoriteProducts,
   useProduct,
   useProductBySlug,
-  useProductCart,
   useRemoveFavoriteProduct,
   useShopHome,
   type Product,
@@ -51,7 +50,6 @@ export function ProductDetailScreen() {
   const bySlug = useProductBySlug(params?.productId ? undefined : params?.slug);
   const query = params?.productId ? byId : bySlug;
   const product = query.data?.product;
-  const cartCount = useProductCart().data?.item_count ?? 0;
 
   const header = (right?: ReactNode) => (
     <View style={styles.header}>
@@ -60,14 +58,7 @@ export function ProductDetailScreen() {
       </Pressable>
       <View style={styles.headerRight}>
         {right}
-        <Pressable accessibilityLabel="Cart" hitSlop={10} onPress={() => navigation.navigate('Cart')}>
-          <Ionicons color={c.ink} name="bag-outline" size={24} />
-          {cartCount > 0 ? (
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>{cartCount}</Text>
-            </View>
-          ) : null}
-        </Pressable>
+        <CartButton />
       </View>
     </View>
   );
@@ -106,7 +97,6 @@ function ProductPage({ product, header }: { product: Product; header: (right?: R
   const isFavorited = !!favorites.data?.favorites.some((p) => p.id === product.id);
   const togglingFavorite = addFavorite.isPending || removeFavorite.isPending;
   const toggleFavorite = () => {
-    if (togglingFavorite) return;
     if (!canFavorite) navigation.navigate('Profile');
     else if (isFavorited) removeFavorite.mutate(product.id);
     else addFavorite.mutate(product.id);
@@ -116,7 +106,7 @@ function ProductPage({ product, header }: { product: Product; header: (right?: R
   const original = originalPrice(product);
   const saving = savingPercent(product);
   const inStock = isInStock(product);
-  const quantity = cart.quantities.get(product.id) ?? 0;
+  const quantity = cart.lines.get(product.id)?.quantity ?? 0;
   const badge = product.badge_label || (product.is_b2b_price ? 'Your B2B price' : null);
   const offers = shop?.offers ?? [];
   const sameCollection = shop?.collections.find((col) => col.products.some((p) => p.id === product.id));
@@ -128,15 +118,6 @@ function ProductPage({ product, header }: { product: Product; header: (right?: R
   const priceBottom = useRef(Number.POSITIVE_INFINITY);
   const offersTop = useRef(0);
   const [priceInBar, setPriceInBar] = useState(false);
-  const slide = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(slide, {
-      toValue: priceInBar ? 1 : 0,
-      duration: reduceMotion ? 0 : 200,
-      useNativeDriver: true,
-    }).start();
-  }, [priceInBar, reduceMotion, slide]);
-
   const showPriceInBar = (next: boolean) => {
     if (next === priceInBar) return;
     if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -190,13 +171,16 @@ function ProductPage({ product, header }: { product: Product; header: (right?: R
             <Text style={styles.taxes}>Inclusive of all taxes</Text>
           </View>
           {product.best_offer ? (
+            // Jumps to the offers, so it only acts once they have loaded.
             <Pressable
+              disabled={offers.length === 0}
               onPress={() => scrollRef.current?.scrollTo({ y: offersTop.current - 12, animated: !reduceMotion })}
               style={styles.offerPill}
             >
               <Text style={styles.offerPillText}>
                 Get it for <Text style={styles.bold}>{formatPrice(product.best_offer.final_price)}</Text> with{' '}
-                {product.best_offer.code} →
+                {product.best_offer.code}
+                {offers.length > 0 ? ' →' : ''}
               </Text>
             </Pressable>
           ) : null}
@@ -229,15 +213,10 @@ function ProductPage({ product, header }: { product: Product; header: (right?: R
 
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         {priceInBar ? (
-          <Animated.View
-            style={[
-              styles.barPrice,
-              { opacity: slide, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-16, 0] }) }] },
-            ]}
-          >
+          <View style={styles.barPrice}>
             <Text style={styles.barPriceText}>{formatPrice(price)}</Text>
             {saving ? <Text style={styles.off}>{saving}% off</Text> : null}
-          </Animated.View>
+          </View>
         ) : null}
         <Pressable
           disabled={!inStock || cart.busy.has(product.id)}
@@ -289,13 +268,7 @@ function Gallery({ product, inStock }: { product: Product; inStock: boolean }) {
           </View>
         )}
       />
-      {images.length > 1 ? (
-        <View style={styles.dots}>
-          {images.map((uri, i) => (
-            <View key={`${i}-${uri}`} style={[styles.dot, i === index && styles.dotActive]} />
-          ))}
-        </View>
-      ) : null}
+      {images.length > 1 ? <Dots count={images.length} index={index} /> : null}
     </View>
   );
 }
@@ -364,28 +337,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   headerRight: { alignItems: 'center', flexDirection: 'row', gap: 20 },
-  cartBadge: {
-    alignItems: 'center',
-    backgroundColor: c.accent,
-    borderColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 2,
-    height: 20,
-    justifyContent: 'center',
-    minWidth: 20,
-    paddingHorizontal: 3,
-    position: 'absolute',
-    right: -9,
-    top: -8,
-  },
-  cartBadgeText: { color: '#FFFFFF', fontFamily: 'Inter_700Bold', fontSize: 10 },
   slide: { alignItems: 'center', aspectRatio: 1, backgroundColor: c.tile, justifyContent: 'center' },
   slideImage: { height: '86%', width: '86%' },
   faded: { opacity: 0.5 },
   initial: { color: '#D1D5DB', fontFamily: 'Montserrat_600SemiBold', fontSize: 64 },
-  dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 },
-  dot: { backgroundColor: '#D4D4D4', borderRadius: 3, height: 6, width: 6 },
-  dotActive: { backgroundColor: c.ink, width: 16 },
   summary: { gap: 6, paddingHorizontal: PAGE_PADDING, paddingTop: 16 },
   badge: {
     alignSelf: 'flex-start',

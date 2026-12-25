@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -47,13 +48,11 @@ function Sheet({
   title,
   onClose,
   children,
-  footer,
 }: {
   visible: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
-  footer?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
@@ -69,20 +68,22 @@ function Sheet({
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={styles.backdrop} />
-      <Animated.View
-        style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12), transform: [{ translateY }] }]}
-      >
-        <View style={styles.handle} />
-        <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>{title}</Text>
-          <Pressable accessibilityLabel="Close" hitSlop={10} onPress={onClose}>
-            <Ionicons color={c.ink} name="close" size={22} />
-          </Pressable>
-        </View>
-        {children}
-        {footer}
-      </Animated.View>
+      {/* Lifts the sheet over the keyboard, which would hide the price boxes. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.root}>
+        <Pressable accessibilityLabel="Close" onPress={onClose} style={styles.backdrop} />
+        <Animated.View
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12), transform: [{ translateY }] }]}
+        >
+          <View style={styles.handle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>{title}</Text>
+            <Pressable accessibilityLabel="Close" hitSlop={10} onPress={onClose}>
+              <Ionicons color={c.ink} name="close" size={22} />
+            </Pressable>
+          </View>
+          {children}
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -140,7 +141,7 @@ const draftOf = (f: ProductFilters): Draft => ({
 });
 
 function applyDraft(filters: ProductFilters, draft: Draft): ProductFilters {
-  const amount = (text: string) => (text.trim() === '' ? undefined : Math.max(0, Number(text)) || 0);
+  const amount = (text: string) => (text === '' ? undefined : Number(text));
   let minPrice = amount(draft.min);
   let maxPrice = amount(draft.max);
   if (minPrice != null && maxPrice != null && minPrice > maxPrice) [minPrice, maxPrice] = [maxPrice, minPrice];
@@ -187,27 +188,6 @@ export function FilterSheet({
       onClose={onClose}
       title="Filter"
       visible={visible}
-      footer={
-        <View style={styles.footer}>
-          <Pressable
-            onPress={() => setDraft({ brands: [], min: '', max: '', inStock: false, featured: false })}
-            style={[styles.footerButton, styles.clear]}
-          >
-            <Text style={styles.clearText}>Clear</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              onApply(next);
-              onClose();
-            }}
-            style={[styles.footerButton, styles.show]}
-          >
-            <Text style={styles.showText}>
-              {total == null ? 'Show products' : `Show ${total} ${total === 1 ? 'product' : 'products'}`}
-            </Text>
-          </Pressable>
-        </View>
-      }
     >
       <ScrollView contentContainerStyle={styles.filterBody} keyboardShouldPersistTaps="handled">
         {brands.length > 1 ? (
@@ -269,22 +249,38 @@ export function FilterSheet({
           ))}
         </View>
       </ScrollView>
+      <View style={styles.footer}>
+        <Pressable
+          onPress={() => setDraft({ brands: [], min: '', max: '', inStock: false, featured: false })}
+          style={[styles.footerButton, styles.clear]}
+        >
+          <Text style={styles.clearText}>Clear</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            onApply(next);
+            onClose();
+          }}
+          style={[styles.footerButton, styles.show]}
+        >
+          <Text style={styles.showText}>
+            {total == null ? 'Show products' : `Show ${total} ${total === 1 ? 'product' : 'products'}`}
+          </Text>
+        </Pressable>
+      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    bottom: 0,
-    left: 0,
     maxHeight: '85%',
     paddingHorizontal: 20,
-    position: 'absolute',
-    right: 0,
   },
   handle: {
     alignSelf: 'center',

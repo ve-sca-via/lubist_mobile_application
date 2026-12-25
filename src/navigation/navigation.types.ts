@@ -1,3 +1,5 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
 import type { Booking } from '@/services/api/hooks/useBookingAPI';
 
 export type AppRole = 'admin' | 'rm' | 'client';
@@ -68,7 +70,7 @@ export type ClientTabParamList = {
 };
 
 export type ClientStackParamList = {
-  Tabs: undefined;
+  Tabs: NavigatorScreenParams<ClientTabParamList> | undefined;
   Profile: undefined;
   // Saved salons/products. Opened from the Home heart icon (was a bottom tab).
   Saved: undefined;

@@ -19,25 +19,10 @@ export type ShopBanner = Schema<'ShopBanner'>;
 export type ShopOffer = Schema<'ShopOffer'>;
 export type ShopCollection = Schema<'ShopCollection'>;
 export type ShopCategory = Schema<'ProductCategory'>;
-export type ProductFacets = Schema<'ProductFacetsResponse'>;
 
 type ProductListResponse = Schema<'ProductListResponse'>;
-type ProductResponse = WithFields<Schema<'ProductResponse'>, { product: Product }>;
-
-// `/products/categories` has no declared response model.
-interface ProductCategoriesResponse {
-  success: boolean;
-  categories: string[];
-}
-
-interface ListProductsParams {
-  category?: string;
-  isFeatured?: boolean;
-  search?: string;
-  limit?: number;
-  offset?: number;
-  enabled?: boolean;
-}
+type ProductResponse = Schema<'ProductResponse'>;
+type ProductFacets = Schema<'ProductFacetsResponse'>;
 
 export type ProductSort = 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'discount';
 
@@ -96,12 +81,6 @@ export function savingPercent(product: Product): number | null {
   return original ? Math.round(((original - effectivePrice(product)) / original) * 100) : null;
 }
 
-/** "25% OFF" label, or null when there's no discount. */
-export function discountLabel(product: Product): string | null {
-  const pct = savingPercent(product);
-  return pct ? `${pct}% OFF` : null;
-}
-
 export const isInStock = (product: Product) => (product.stock_quantity ?? 0) > 0;
 
 /** Format a rupee amount the way the catalog mocks did (₹986, ₹1,850). */
@@ -118,28 +97,6 @@ export function productImageUri(product: Product): string | null {
 // ==========================================
 // HOOKS
 // ==========================================
-
-/** List/search products with optional category, featured, and text filters. */
-export function useProducts({
-  category,
-  isFeatured,
-  search,
-  limit = 50,
-  offset = 0,
-  enabled = true,
-}: ListProductsParams = {}) {
-  return useQuery({
-    queryKey: ['products', category ?? null, isFeatured ?? null, search ?? null, limit, offset],
-    enabled,
-    queryFn: async () => {
-      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-      if (category) params.set('category', category);
-      if (isFeatured != null) params.set('is_featured', String(isFeatured));
-      if (search?.trim()) params.set('search', search.trim());
-      return await apiGet<ProductListResponse>(`/api/v1/products?${params.toString()}`);
-    },
-  });
-}
 
 const SHOP_PAGE_SIZE = 20;
 
@@ -198,20 +155,6 @@ export function useShopHome() {
   return useQuery({
     queryKey: ['shopHome'],
     queryFn: async () => await apiGet<ShopHome>('/api/v1/shop/home'),
-  });
-}
-
-/** Featured products for the "Trending now" carousel. */
-export function useFeaturedProducts(limit = 10) {
-  return useProducts({ isFeatured: true, limit });
-}
-
-/** Distinct product categories for filter chips / "shop by category". */
-export function useProductCategories() {
-  return useQuery({
-    queryKey: ['productCategories'],
-    queryFn: async () =>
-      await apiGet<ProductCategoriesResponse>('/api/v1/products/categories'),
   });
 }
 

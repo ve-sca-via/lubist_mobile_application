@@ -19,6 +19,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { parseBannerLink } from '@/features/client/bannerLinks';
+import { CartButton } from '@/features/client/components/shop/CartButton';
 import { ProductCard, useCardCart } from '@/features/client/components/shop/ProductCard';
 import {
   BannerCarousel,
@@ -31,7 +32,6 @@ import {
 import { FilterSheet, SORTS, SortSheet, appliedCount } from '@/features/client/components/shop/ShopSheets';
 import type { ClientStackParamList } from '@/navigation/navigation.types';
 import {
-  useProductCart,
   useProductPages,
   useShopHome,
   type Product,
@@ -106,7 +106,6 @@ export function ShopView({
   const products = useMemo(() => pages.data?.pages.flatMap((page) => page.products) ?? [], [pages.data]);
   const total = pages.data?.pages[0]?.total ?? null;
   const cart = useCardCart();
-  const cartCount = useProductCart().data?.item_count ?? 0;
 
   const openListing = useCallback(
     (params: ClientStackParamList['ProductCatalog']) =>
@@ -117,21 +116,28 @@ export function ShopView({
 
   const openBanner = useCallback(
     (banner: ShopBanner) => {
-      const raw = banner.link_url?.trim();
-      if (!raw) return;
-      if (/^https?:\/\//i.test(raw)) {
-        Linking.openURL(raw).catch(() => {});
-        return;
-      }
-      const target = parseBannerLink(raw);
-      if (target?.type === 'product') navigation.navigate('ProductDetail', { productId: target.id, slug: target.slug });
+      const target = banner.link_url?.trim() ? parseBannerLink(banner.link_url.trim()) : null;
+      if (target?.type === 'url') Linking.openURL(target.url).catch(() => {});
+      else if (target?.type === 'product') navigation.navigate('ProductDetail', { productId: target.id, slug: target.slug });
       else if (target?.type === 'catalog') openListing(target);
       else if (target?.type === 'offers') navigation.navigate('Offers');
       else if (target?.type === 'salon')
         navigation.navigate('SalonDetails', { salon: { id: target.id, name: '', location: '', rating: '' } });
+      else if (target?.type === 'discover')
+        navigation.navigate('Tabs', {
+          screen: 'Discover',
+          params: target.query ? { initialQuery: target.query } : undefined,
+        });
     },
     [navigation, openListing],
   );
+
+  // Only a pull shows the spinner; background refetches stay quiet.
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => {
+    setRefreshing(true);
+    Promise.all([shop.refetch(), pages.refetch()]).finally(() => setRefreshing(false));
+  };
 
   const clearAll = () => {
     setNarrow({});
@@ -144,7 +150,7 @@ export function ShopView({
       <ProductCard
         product={item}
         width={cardWidth}
-        quantity={cart.quantities.get(item.id) ?? 0}
+        quantity={cart.lines.get(item.id)?.quantity ?? 0}
         busy={cart.busy.has(item.id)}
         onOpen={cart.open}
         onAdd={cart.add}
@@ -217,7 +223,7 @@ export function ShopView({
           <TextInput
             accessibilityLabel="Search products"
             onChangeText={setSearchText}
-            placeholder="Search products and brands"
+            placeholder="Search products"
             placeholderTextColor="#9CA3AF"
             returnKeyType="search"
             style={styles.searchInput}
@@ -229,14 +235,7 @@ export function ShopView({
             </Pressable>
           ) : null}
         </View>
-        <Pressable accessibilityLabel="Cart" hitSlop={10} onPress={() => navigation.navigate('Cart')}>
-          <Ionicons color={c.ink} name="bag-outline" size={24} />
-          {cartCount > 0 ? (
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>{cartCount}</Text>
-            </View>
-          ) : null}
-        </Pressable>
+        <CartButton />
       </View>
 
       <FlatList
@@ -274,11 +273,8 @@ export function ShopView({
         refreshControl={
           <RefreshControl
             colors={[c.accent]}
-            onRefresh={() => {
-              shop.refetch();
-              pages.refetch();
-            }}
-            refreshing={pages.isRefetching && !pages.isFetchingNextPage}
+            onRefresh={refresh}
+            refreshing={refreshing}
           />
         }
         keyboardShouldPersistTaps="handled"
@@ -336,21 +332,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   searchInput: { color: c.ink, flex: 1, fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 0 },
-  cartBadge: {
-    alignItems: 'center',
-    backgroundColor: c.accent,
-    borderColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 2,
-    height: 20,
-    justifyContent: 'center',
-    minWidth: 20,
-    paddingHorizontal: 3,
-    position: 'absolute',
-    right: -9,
-    top: -8,
-  },
-  cartBadgeText: { color: '#FFFFFF', fontFamily: 'Inter_700Bold', fontSize: 10 },
   listContent: { paddingTop: 4 },
   headerBlocks: { gap: 24, paddingBottom: 12 },
   pills: { gap: 8, paddingHorizontal: PAGE_PADDING },

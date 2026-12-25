@@ -7,6 +7,8 @@ import {
   Clipboard,
   FlatList,
   Image,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -92,6 +94,11 @@ export function BannerCarousel({
     return () => clearTimeout(timer);
   }, [index, single, active, dragging, reduceMotion, banners.length, step]);
 
+  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setDragging(false);
+    setIndex(Math.round(e.nativeEvent.contentOffset.x / step));
+  };
+
   if (banners.length === 0) return null;
 
   return (
@@ -107,10 +114,9 @@ export function BannerCarousel({
         disableIntervalMomentum
         contentContainerStyle={{ gap: BANNER_GAP, paddingHorizontal: (width - slide) / 2 }}
         onScrollBeginDrag={() => setDragging(true)}
-        onMomentumScrollEnd={(e) => {
-          setDragging(false);
-          setIndex(Math.round(e.nativeEvent.contentOffset.x / step));
-        }}
+        // Both: a slow release fires no momentum events, and autoplay would stay paused.
+        onScrollEndDrag={settle}
+        onMomentumScrollEnd={settle}
         renderItem={({ item }) => {
           const uri = resolveImageUrl(item.image_url);
           return (
@@ -125,25 +131,30 @@ export function BannerCarousel({
           );
         }}
       />
-      {single ? null : (
-        <View style={styles.dots}>
-          {banners.map((banner, i) => (
-            <View key={banner.id} style={[styles.dot, i === index && styles.dotActive]} />
-          ))}
-        </View>
-      )}
+      {single ? null : <Dots count={banners.length} index={index} />}
     </View>
   );
 }
 
 const bannerKey = (banner: ShopBanner) => banner.id;
 
+export function Dots({ count, index }: { count: number; index: number }) {
+  return (
+    <View style={styles.dots}>
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[styles.dot, i === index && styles.dotActive]} />
+      ))}
+    </View>
+  );
+}
+
 /**
  * One advertised coupon: what it gives, its code with a copy button, and a
  * ticking countdown in its last 48 hours. Gone once it expires.
  */
 export function OfferCard({ offer, shortfall }: { offer: ShopOffer; shortfall?: number }) {
-  const left = useCountdown(offer.valid_until);
+  const left = useCountdown(offer.valid_until, COUNTDOWN_WINDOW_MS);
+  const reduceMotion = useReduceMotion();
   const [copied, setCopied] = useState(false);
   const pulse = useRef(new Animated.Value(1)).current;
 
@@ -159,6 +170,7 @@ export function OfferCard({ offer, shortfall }: { offer: ShopOffer; shortfall?: 
   const copy = () => {
     Clipboard.setString(offer.code);
     setCopied(true);
+    if (reduceMotion) return;
     Animated.sequence([
       Animated.timing(pulse, { toValue: 1.08, duration: 75, useNativeDriver: true }),
       Animated.timing(pulse, { toValue: 1, duration: 75, useNativeDriver: true }),
@@ -187,7 +199,6 @@ export function OfferCard({ offer, shortfall }: { offer: ShopOffer; shortfall?: 
         ) : null}
       </View>
 
-      {/* The tear line, with notches bitten out of the top and bottom edge. */}
       <View style={styles.tear}>
         <View style={[styles.notch, styles.notchTop]} />
         <View style={[styles.notch, styles.notchBottom]} />
@@ -274,7 +285,7 @@ export const ProductRow = memo(function ProductRow({
         <ProductCard
           product={item}
           width={cardWidth}
-          quantity={cart.quantities.get(item.id) ?? 0}
+          quantity={cart.lines.get(item.id)?.quantity ?? 0}
           busy={cart.busy.has(item.id)}
           onOpen={cart.open}
           onAdd={cart.add}
