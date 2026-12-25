@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -7,7 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { apiDelete, apiGet, apiPost, apiPut } from '../client';
 import { resolveImageUrl } from '../imageUrl';
-import type { ApiRequestBody, ApiResponse, Schema, WithFields } from '../types';
+import type { ApiResponse, Schema, WithFields } from '../types';
 
 // ==========================================
 // TYPES (generated from the backend contract)
@@ -83,9 +84,12 @@ export function savingPercent(product: Product): number | null {
 
 export const isInStock = (product: Product) => (product.stock_quantity ?? 0) > 0;
 
-/** Format a rupee amount the way the catalog mocks did (₹986, ₹1,850). */
+/** ₹986, ₹1,850, and ₹179.10 when there are paise, so it matches what is charged. */
 export function formatPrice(amount: number): string {
-  return `₹${Math.round(amount).toLocaleString('en-IN')}`;
+  return `₹${amount.toLocaleString('en-IN', {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 /** First product image, rewritten for the dev LAN host. Null when none. */
@@ -314,7 +318,7 @@ export interface ProductOrder {
   id: string;
   user_id: string;
   order_number: string;
-  status: string;
+  status: ProductOrderStatus;
   subtotal: number | null;
   discount_total: number | null;
   coupon_id: string | null;
@@ -324,7 +328,13 @@ export interface ProductOrder {
   shipping_address: (Partial<ShippingAddress> & Record<string, unknown>) | null;
   razorpay_order_id: string | null;
   razorpay_payment_id: string | null;
+  /** "pending" | "completed" | "refunded" */
   payment_status: string | null;
+  courier_name: string | null;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  shipped_at: string | null;
+  delivered_at: string | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -409,7 +419,9 @@ export function useMyProductOrders(enabled = true) {
 /**
  * One product order, scoped server-side to the signed-in user (404 otherwise).
  * Seeded from the `/my-orders` cache so opening an order from the list renders
- * instantly; refetched in the background once that seed is stale.
+ * instantly; refetched in the background once that seed is stale. A pending order
+ * is never seeded: the confirmation page opens right after payment, when the list
+ * can still say "pending".
  */
 export function useProductOrder(orderId?: string) {
   const qc = useQueryClient();
@@ -419,7 +431,9 @@ export function useProductOrder(orderId?: string) {
     queryFn: async () =>
       await apiGet<MyProductOrder>(`/api/v1/product-orders/${encodeURIComponent(orderId ?? '')}`),
     initialData: () =>
-      qc.getQueryData<MyProductOrder[]>(PRODUCT_ORDERS_KEY)?.find((o) => o.id === orderId),
+      qc.getQueryData<MyProductOrder[]>(PRODUCT_ORDERS_KEY)?.find(
+        (o) => o.id === orderId && o.status !== 'pending',
+      ),
     initialDataUpdatedAt: () => qc.getQueryState(PRODUCT_ORDERS_KEY)?.dataUpdatedAt,
   });
 }
@@ -445,15 +459,39 @@ export function useAvailableProductCoupons(enabled = true) {
   });
 }
 
+/** The `{ product_id, quantity }` pairs every product-order endpoint takes. */
+export type OrderLine = Schema<'OrderItemSchema'>;
+
 /**
- * Preview a coupon against the would-be order. Does not redeem it. A rejected
- * code is NOT a thrown error: the backend answers 200 `{ valid: false, reason }`.
+ * Price the order with a coupon, re-asked whenever the code or the lines change.
+ * Does not redeem it. A rejected code is NOT an error: the backend answers 200
+ * `{ valid: false, reason }`.
  */
-export function useValidateProductCoupon() {
-  return useMutation({
-    mutationFn: async (body: ApiRequestBody<'/api/v1/product-orders/validate-coupon', 'post'>) =>
-      await apiPost<ProductCouponValidationResult>('/api/v1/product-orders/validate-coupon', body),
+export function useProductCouponPreview(code: string | null, items: OrderLine[]) {
+  return useQuery({
+    queryKey: ['productCouponPreview', code, items],
+    enabled: !!code && items.length > 0,
+    queryFn: async () =>
+      await apiPost<ProductCouponValidationResult>('/api/v1/product-orders/validate-coupon', { code, items }),
   });
+}
+
+const CART_COUPON_KEY = ['productCartCoupon'];
+
+/**
+ * The code the buyer picked. In the query cache so the cart and the checkout
+ * share it, and signing out clears it with everything else.
+ */
+export function useCartCoupon() {
+  const qc = useQueryClient();
+  const { data } = useQuery<string | null>({
+    queryKey: CART_COUPON_KEY,
+    queryFn: skipToken,
+    initialData: null,
+    gcTime: Infinity,
+  });
+  const setCoupon = (code: string | null) => qc.setQueryData(CART_COUPON_KEY, code);
+  return [data ?? null, setCoupon] as const;
 }
 
 // ==========================================

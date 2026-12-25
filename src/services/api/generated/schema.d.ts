@@ -6747,6 +6747,8 @@ export interface components {
          * @description A single processed product-cart line item.
          */
         ProductCartItem: {
+            /** Brand */
+            brand?: string | null;
             /** Id */
             id: string;
             /** Image Url */
@@ -6766,6 +6768,11 @@ export interface components {
              * @default false
              */
             is_b2b_price?: boolean;
+            /**
+             * Mrp
+             * @description Base price, only when it is above `price`
+             */
+            mrp?: number | null;
             /** Name */
             name?: string | null;
             /** Price */
@@ -6774,6 +6781,13 @@ export interface components {
             product_id: string;
             /** Quantity */
             quantity: number;
+            /** Slug */
+            slug?: string | null;
+            /**
+             * Stock Quantity
+             * @default 0
+             */
+            stock_quantity?: number;
             /** Total */
             total: number;
         };

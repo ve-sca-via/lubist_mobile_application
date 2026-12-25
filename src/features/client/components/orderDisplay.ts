@@ -1,43 +1,54 @@
 import type { ProductOrder } from '@/services/api/hooks/useProductsAPI';
 
-/** Badge colours per product-order status (same tones as the web's ORDER_STATUS_TONE). */
-const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
-  pending: { bg: '#FEF3C7', fg: '#92400E' },
-  paid: { bg: '#DCFCE7', fg: '#166534' },
-  shipped: { bg: '#DBEAFE', fg: '#1E40AF' },
-  delivered: { bg: '#DCFCE7', fg: '#166534' },
-  cancelled: { bg: '#FEE2E2', fg: '#991B1B' },
+type StatusFields = Pick<ProductOrder, 'status' | 'payment_status'>;
+
+const GREEN = { bg: '#DCFCE7', fg: '#166534' };
+const NEUTRAL = { bg: '#F2F2F2', fg: '#6B6B6B' };
+
+/** The buyer's word for each state, with its badge colours (same as the web). */
+const STATUS: Record<ProductOrder['status'], { label: string; bg: string; fg: string }> = {
+  pending: { label: 'Payment pending', bg: '#FEF3C7', fg: '#92400E' },
+  paid: { label: 'Confirmed', ...GREEN },
+  shipped: { label: 'Shipped', bg: '#DBEAFE', fg: '#1E40AF' },
+  delivered: { label: 'Delivered', ...GREEN },
+  cancelled: { label: 'Cancelled', bg: '#FEE2E2', fg: '#991B1B' },
 };
-const NEUTRAL = { bg: '#F0E0D1', fg: '#534433' };
 
-export function orderStatusStyle(status?: string | null) {
-  return STATUS_STYLE[(status ?? '').toLowerCase()] ?? NEUTRAL;
+export function orderStatus(order: StatusFields) {
+  if (order.status === 'cancelled' && order.payment_status === 'refunded') {
+    return { label: 'Refunded', ...NEUTRAL };
+  }
+  return STATUS[order.status];
 }
 
-export function orderStatusLabel(status?: string | null) {
-  return (status ?? 'unknown').toUpperCase();
+/** Extra line for the states a tracker can't explain, or null. */
+export function orderStatusNote(order: StatusFields): string | null {
+  if (order.status === 'pending') {
+    return "We haven't received a payment for this order. If money left your account, this page updates by itself once the bank confirms it.";
+  }
+  if (order.status !== 'cancelled') return null;
+  if (order.payment_status === 'refunded') {
+    return 'This order was cancelled and refunded to your original payment method.';
+  }
+  if (order.payment_status === 'completed') {
+    return 'This order was cancelled. Your payment will be refunded to the original payment method.';
+  }
+  return 'This order was cancelled. You were not charged.';
 }
 
-/** "Mar 4, 2026" from an ISO timestamp, in the device's local time zone. */
+/** Confirmed → Shipped → Delivered. Empty for orders that aren't on that path. */
+export function trackerSteps(order: ProductOrder) {
+  if (order.status === 'pending' || order.status === 'cancelled') return [];
+  const delivered = order.status === 'delivered';
+  return [
+    { label: 'Order confirmed', at: order.created_at, done: true },
+    { label: 'Shipped', at: order.shipped_at, done: delivered || order.status === 'shipped' },
+    { label: 'Delivered', at: order.delivered_at, done: delivered },
+  ];
+}
+
+/** "4 Mar 2026" from an ISO timestamp, in the device's local time zone. */
 export function formatOrderDate(iso?: string | null) {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-/**
- * Shipping address lines for display. Reads both the current shape
- * (`street`/`postal_code`, shared with the web and admin) and the keys older
- * app builds wrote (`address_line`/`pincode`).
- */
-export function shippingAddressLines(address: ProductOrder['shipping_address']): string[] {
-  if (!address) return [];
-  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const street = str(address.street) || str(address.address_line);
-  const postal = str(address.postal_code) || str(address.pincode);
-  const cityLine = [str(address.city), [str(address.state), postal].filter(Boolean).join(' ')]
-    .filter(Boolean)
-    .join(', ');
-  return [str(address.full_name), street, cityLine, str(address.country)].filter(Boolean);
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }

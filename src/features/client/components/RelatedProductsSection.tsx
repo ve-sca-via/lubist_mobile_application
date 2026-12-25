@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useRelatedProducts } from '@/services/api/hooks/useProductsAPI';
 
-import type { CardCart } from './shop/ProductCard';
+import { useCardCart, type CardCart } from './shop/ProductCard';
 import { ProductRow, SectionHeader } from './shop/ShopBlocks';
 
 /**
@@ -31,6 +31,22 @@ export const RelatedProductsSection = memo(function RelatedProductsSection({
   );
 });
 
+/** The same products as a card for the cart and confirmation, without what was already picked. */
+export function SuggestedProducts({ productIds }: { productIds: string[] }) {
+  const cart = useCardCart();
+  const { data } = useRelatedProducts(productIds[0]);
+  const products = (data?.products ?? []).filter((product) => !productIds.includes(product.id));
+  if (products.length === 0) return null;
+
+  return (
+    <View style={styles.card}>
+      <SectionHeader title="You may also like" />
+      <ProductRow cart={cart} products={products} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  card: { backgroundColor: '#FFFFFF', borderRadius: 16, overflow: 'hidden', paddingVertical: 16 },
   section: { marginTop: 28 },
 });

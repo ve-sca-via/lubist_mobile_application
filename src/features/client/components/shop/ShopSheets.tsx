@@ -22,6 +22,7 @@ import {
   type ProductSort,
 } from '@/services/api/hooks/useProductsAPI';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
+import { useKeyboardShown } from '@/shared/hooks/useKeyboardShown';
 import { useReduceMotion } from '@/shared/hooks/useReduceMotion';
 import { shopColors as c } from '@/theme/palette';
 
@@ -43,7 +44,7 @@ export function appliedCount(f: ProductFilters): number {
   );
 }
 
-function Sheet({
+export function Sheet({
   visible,
   title,
   onClose,
@@ -56,6 +57,7 @@ function Sheet({
 }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const keyboardShown = useKeyboardShown();
   const rise = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -69,7 +71,7 @@ function Sheet({
   return (
     <Modal animationType="fade" onRequestClose={onClose} statusBarTranslucent transparent visible={visible}>
       {/* Lifts the sheet over the keyboard, which would hide the price boxes. */}
-      <KeyboardAvoidingView behavior="padding" style={styles.root}>
+      <KeyboardAvoidingView behavior="padding" enabled={keyboardShown} style={styles.root}>
         <Pressable accessibilityLabel="Close" onPress={onClose} style={styles.backdrop} />
         <Animated.View
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12), transform: [{ translateY }] }]}

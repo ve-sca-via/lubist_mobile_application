@@ -106,6 +106,11 @@ export type ClientStackParamList = {
     productName?: string;
   };
   Cart: undefined;
+  // Address and payment for the product cart. `Checkout` above is for bookings.
+  ProductCheckout: undefined;
+  OrderPlaced: {
+    orderId: string;
+  };
   ServiceCart: undefined;
   MyReviews: undefined;
   // Product order history (Profile -> My Orders) and one order's detail.
