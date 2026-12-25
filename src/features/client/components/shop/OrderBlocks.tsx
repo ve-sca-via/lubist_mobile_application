@@ -16,7 +16,7 @@ export function OrderSummary({
   order: MyProductOrder;
   onProduct: (item: ProductOrderItem) => void;
 }) {
-  const items = order.items ?? [];
+  const { items } = order;
   return (
     <>
       <OrderTracker order={order} />

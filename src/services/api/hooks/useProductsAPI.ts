@@ -369,20 +369,26 @@ export const PRODUCT_ORDERS_KEY = ['productOrders'];
 
 /** Create a product order + Razorpay order from the current cart contents. */
 export function useCreateProductOrder() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (payload: CreateProductOrderPayload) =>
-      // `discount_total: 0` used to be sent here; the contract has no such field
-      // (the server computes discounts), so it was silently dropped. Removed.
       await apiPost<ProductOrderCreateResponse>('/api/v1/product-orders/create', payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: PRODUCT_ORDERS_KEY }),
   });
 }
+
+/** The checkout can't be left while this runs, and fetch has no timeout of its own on Android. */
+const VERIFY_TIMEOUT_MS = 30000;
 
 /** Verify a Razorpay payment and mark the order paid, then refresh the cart and orders. */
 export function useVerifyProductOrder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (payload: Schema<'VerifyPaymentRequest'>) =>
-      await apiPost<VerifyProductOrderResponse>('/api/v1/product-orders/verify', payload),
+      await Promise.race([
+        apiPost<VerifyProductOrderResponse>('/api/v1/product-orders/verify', payload),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Timed out')), VERIFY_TIMEOUT_MS)),
+      ]),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: PRODUCT_CART_KEY });
       qc.invalidateQueries({ queryKey: PRODUCT_ORDERS_KEY });
@@ -413,8 +419,13 @@ export function useMyProductOrders(enabled = true) {
     queryKey: PRODUCT_ORDERS_KEY,
     enabled,
     queryFn: async () => await apiGet<MyProductOrder[]>('/api/v1/product-orders/my-orders'),
+    // Buyers are sent here to see whether a payment went through.
+    refetchOnMount: 'always',
   });
 }
+
+export const fetchProductOrder = (orderId: string) =>
+  apiGet<MyProductOrder>(`/api/v1/product-orders/${encodeURIComponent(orderId)}`);
 
 /**
  * One product order, scoped server-side to the signed-in user (404 otherwise).
@@ -423,13 +434,13 @@ export function useMyProductOrders(enabled = true) {
  * is never seeded: the confirmation page opens right after payment, when the list
  * can still say "pending".
  */
-export function useProductOrder(orderId?: string) {
+export function useProductOrder(orderId: string) {
   const qc = useQueryClient();
   return useQuery({
-    queryKey: [...PRODUCT_ORDERS_KEY, 'detail', orderId ?? null],
-    enabled: !!orderId,
-    queryFn: async () =>
-      await apiGet<MyProductOrder>(`/api/v1/product-orders/${encodeURIComponent(orderId ?? '')}`),
+    queryKey: [...PRODUCT_ORDERS_KEY, 'detail', orderId],
+    queryFn: () => fetchProductOrder(orderId),
+    // The bank's confirmation can arrive while the buyer is looking at the order.
+    refetchInterval: (query) => (query.state.data?.status === 'pending' ? 15000 : false),
     initialData: () =>
       qc.getQueryData<MyProductOrder[]>(PRODUCT_ORDERS_KEY)?.find(
         (o) => o.id === orderId && o.status !== 'pending',
@@ -445,13 +456,11 @@ export function useProductOrder(orderId?: string) {
 // ------------------------------------------
 
 export type ProductCouponValidationResult = Schema<'ProductCouponValidationResult'>;
-export type AvailableProductCoupon = Schema<'AvailableCouponResponse'>;
 
 /** The "available offers" list on the product checkout. Requires sign-in. */
-export function useAvailableProductCoupons(enabled = true) {
+export function useAvailableProductCoupons() {
   return useQuery({
     queryKey: ['availableProductCoupons'],
-    enabled,
     queryFn: async () =>
       await apiGet<ApiResponse<'/api/v1/product-orders/available-coupons', 'get'>>(
         '/api/v1/product-orders/available-coupons',
@@ -459,15 +468,12 @@ export function useAvailableProductCoupons(enabled = true) {
   });
 }
 
-/** The `{ product_id, quantity }` pairs every product-order endpoint takes. */
-export type OrderLine = Schema<'OrderItemSchema'>;
-
 /**
  * Price the order with a coupon, re-asked whenever the code or the lines change.
  * Does not redeem it. A rejected code is NOT an error: the backend answers 200
  * `{ valid: false, reason }`.
  */
-export function useProductCouponPreview(code: string | null, items: OrderLine[]) {
+export function useProductCouponPreview(code: string | null, items: Schema<'OrderItemSchema'>[]) {
   return useQuery({
     queryKey: ['productCouponPreview', code, items],
     enabled: !!code && items.length > 0,

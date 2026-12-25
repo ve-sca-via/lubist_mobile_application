@@ -4,10 +4,6 @@ import {
   type ProductCartResponse,
 } from '@/services/api/hooks/useProductsAPI';
 
-/** Lines that can be bought. Deactivated products stay in the cart but are never charged. */
-export const purchasableItems = (cart: ProductCartResponse) =>
-  cart.items.filter((item) => item.is_active !== false);
-
 /** Why this line would make the backend refuse the order, or null when it is fine. */
 export function lineProblem(item: ProductCartItem): string | null {
   const stock = item.stock_quantity ?? 0;
@@ -25,7 +21,8 @@ export const orderLines = (items: ProductCartItem[]) =>
  * and total are always the backend's; only the MRP saving is summed here.
  */
 export function useProductTotals(cart: ProductCartResponse, coupon: string | null) {
-  const items = purchasableItems(cart);
+  // Deactivated products stay in the cart but are never charged.
+  const items = cart.items.filter((item) => item.is_active !== false);
   const preview = useProductCouponPreview(coupon, orderLines(items));
 
   const applied = coupon && preview.data?.valid ? preview.data : null;

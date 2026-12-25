@@ -56,15 +56,13 @@ export function CheckoutSteps({ current }: { current: 0 | 1 | 2 }) {
   );
 }
 
-export function Card({ title, action, children }: { title?: ReactNode; action?: ReactNode; children: ReactNode }) {
+export function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <View style={styles.card}>
-      {title ? (
-        <View style={styles.cardHead}>
-          <Text style={styles.cardTitle}>{title}</Text>
-          {action}
-        </View>
-      ) : null}
+      <View style={styles.cardHead}>
+        <Text style={styles.cardTitle}>{title}</Text>
+        {action}
+      </View>
       {children}
     </View>
   );
@@ -81,7 +79,7 @@ export function ProductThumb({
   size: number;
   faded?: boolean;
 }) {
-  const uri = resolveImageUrl(source ?? null);
+  const uri = resolveImageUrl(source);
   return (
     <View style={[styles.thumb, { height: size, width: size }, faded && styles.faded]}>
       {uri ? (

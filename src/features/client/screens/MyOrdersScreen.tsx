@@ -22,7 +22,7 @@ const OrderRow = memo(function OrderRow({
   order: MyProductOrder;
   onPress: (order: MyProductOrder) => void;
 }) {
-  const items = order.items ?? [];
+  const { items } = order;
   const hidden = items.length - MAX_THUMBS;
   return (
     <Pressable onPress={() => onPress(order)} style={styles.card}>
@@ -57,7 +57,7 @@ export function MyOrdersScreen() {
 
   const openOrder = useCallback(
     (order: MyProductOrder) =>
-      navigation.navigate('OrderDetail', { orderId: order.id, orderNumber: order.order_number }),
+      navigation.navigate('OrderDetail', { orderId: order.id }),
     [navigation],
   );
 

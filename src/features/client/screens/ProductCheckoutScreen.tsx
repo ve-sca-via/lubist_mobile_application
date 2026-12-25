@@ -33,11 +33,13 @@ import {
   ShopButton,
   ShopState,
 } from '@/features/client/components/shop/CheckoutBlocks';
-import { orderLines, purchasableItems, useProductTotals } from '@/features/client/components/shop/productTotals';
+import { orderLines, useProductTotals } from '@/features/client/components/shop/productTotals';
 import type { ClientStackParamList } from '@/navigation/navigation.types';
 import type { RazorpayOrder } from '@/services/api/hooks/useBookingAPI';
+import { ApiError } from '@/services/api/client';
 import { usePincodeLookup } from '@/services/api/hooks/useLocationAPI';
 import {
+  fetchProductOrder,
   formatPrice,
   useCartCoupon,
   useClearProductCart,
@@ -48,7 +50,6 @@ import {
   useVerifyProductOrder,
   type ProductCartResponse,
   type ProductOrderCreateResponse,
-  type VerifyProductOrderResponse,
 } from '@/services/api/hooks/useProductsAPI';
 import { useKeyboardShown } from '@/shared/hooks/useKeyboardShown';
 import { useAuth } from '@/store/AuthContext';
@@ -81,6 +82,7 @@ export function ProductCheckoutScreen() {
     return (
       <Checkout
         cart={cart.data}
+        refetchCart={() => void cart.refetch()}
         // Past orders only offer shortcuts, so failing to load them changes nothing else.
         saved={recentAddresses(orders.data ?? [], user?.full_name ?? '')}
       />
@@ -97,7 +99,15 @@ export function ProductCheckoutScreen() {
   );
 }
 
-function Checkout({ cart, saved }: { cart: ProductCartResponse; saved: AddressForm[] }) {
+function Checkout({
+  cart,
+  refetchCart,
+  saved,
+}: {
+  cart: ProductCartResponse;
+  refetchCart: () => void;
+  saved: AddressForm[];
+}) {
   const navigation = useNavigation<Navigation>();
   const { user } = useAuth();
   const [coupon, setCoupon] = useCartCoupon();
@@ -127,6 +137,11 @@ function Checkout({ cart, saved }: { cart: ProductCartResponse; saved: AddressFo
   const [contact, setContact] = useState<AddressForm | null>(null);
   const [notCompleted, setNotCompleted] = useState<string | null>(null);
 
+  // Paying again for the same thing reopens this order: Razorpay takes one payment
+  // per order, so an earlier attempt that is still settling can't be charged twice.
+  const attempt = useRef<{ key: string; created: ProductOrderCreateResponse } | null>(null);
+  const [checkingAttempt, setCheckingAttempt] = useState(false);
+
   // Set from "charged" until the order is confirmed: the screen can't be left,
   // and Razorpay reporting a dismissal behind it isn't a cancellation.
   const [paid, setPaid] = useState<RazorpaySuccess | null>(null);
@@ -139,38 +154,41 @@ function Checkout({ cart, saved }: { cart: ProductCartResponse; saved: AddressFo
     [navigation],
   );
 
-  const busy = createOrder.isPending || devVerifyOrder.isPending || !!payOrder || !!paid;
+  const busy = checkingAttempt || createOrder.isPending || devVerifyOrder.isPending || !!payOrder || !!paid;
   // Paying while the coupon is still being priced would charge the full amount.
   const pricing = !!coupon && totals.preview.isFetching;
 
-  const finishOrder = (result: VerifyProductOrderResponse) => {
+  /** Leave for good once the money is taken. */
+  const leave = (route: { name: 'OrderPlaced'; params: { orderId: string } } | { name: 'MyOrders' }) => {
     holdScreen.current = false;
     // The backend doesn't clear the product cart on payment. A failure here must
-    // not hide the confirmation: the order already succeeded.
+    // not keep the buyer here: the payment already succeeded.
     clearCart.mutate();
     setCoupon(null);
-    // Back from the confirmation must not land on a finished cart or checkout.
+    // Back must not land on a finished cart or checkout.
     navigation.dispatch((state) => {
       const routes = [
         ...state.routes.filter((route) => route.name !== 'Cart' && route.name !== 'ProductCheckout'),
-        { name: 'OrderPlaced', params: { orderId: result.order_id } },
+        route,
       ];
       return CommonActions.reset({ ...state, routes, index: routes.length - 1 } as typeof state);
     });
   };
+
+  const finishOrder = (orderId: string) => leave({ name: 'OrderPlaced', params: { orderId } });
 
   /** Turn a successful payment into a confirmed order. Retryable as-is. */
   const confirmPayment = (payment: RazorpaySuccess) => {
     holdScreen.current = true;
     setPaid(payment);
     setPayOrder(null);
-    verifyOrder.mutate(payment, { onSuccess: finishOrder });
+    verifyOrder.mutate(payment, { onSuccess: (result) => finishOrder(result.order_id) });
   };
 
   const openPayment = (created: ProductOrderCreateResponse) => {
     if (created.dev_mode) {
       devVerifyOrder.mutate(created.order.id, {
-        onSuccess: finishOrder,
+        onSuccess: (result) => finishOrder(result.order_id),
         onError: (error) => Alert.alert("Couldn't place your order", error.message || 'Please try again.'),
       });
       return;
@@ -184,7 +202,30 @@ function Checkout({ cart, saved }: { cart: ProductCartResponse; saved: AddressFo
     });
   };
 
-  const pay = () => {
+  /** Open the payment, after a yes when it isn't the amount on the button. */
+  const startPayment = (created: ProductOrderCreateResponse) => {
+    if (!created.coupon_reason && created.amount_paise === Math.round(totals.total * 100)) {
+      openPayment(created);
+      return;
+    }
+    Alert.alert(
+      created.coupon_reason ? 'Coupon not applied' : 'Your total has changed',
+      `${created.coupon_reason ? `${created.coupon_reason}\n\n` : ''}You'll be charged ${formatPrice(created.amount)}.`,
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+          onPress: () => {
+            refetchCart();
+            void totals.preview.refetch();
+          },
+        },
+        { text: 'Continue', onPress: () => openPayment(created) },
+      ],
+    );
+  };
+
+  const pay = async () => {
     let address = selected === 'new' ? null : addresses[selected];
     if (!address) {
       address = Object.fromEntries(
@@ -202,54 +243,66 @@ function Checkout({ cart, saved }: { cart: ProductCartResponse; saved: AddressFo
 
     setNotCompleted(null);
     setContact(address);
-    createOrder.mutate(
-      {
-        shipping_address: { ...address, country: 'India' },
-        items: orderLines(totals.items),
-        coupon_code: totals.couponCode,
+    const payload = {
+      shipping_address: { ...address, country: 'India' },
+      items: orderLines(totals.items),
+      coupon_code: totals.couponCode,
+    };
+    const key = JSON.stringify([payload, totals.total]);
+
+    const last = attempt.current;
+    if (last) {
+      setCheckingAttempt(true);
+      try {
+        const order = await fetchProductOrder(last.created.order.id);
+        if (order.status !== 'pending' && order.status !== 'cancelled') {
+          finishOrder(order.id);
+          return;
+        }
+        if (order.status === 'pending' && last.key === key) {
+          startPayment(last.created);
+          return;
+        }
+      } catch {
+        Alert.alert("Couldn't check your last payment", 'Please check your connection and try again.');
+        return;
+      } finally {
+        setCheckingAttempt(false);
+      }
+    }
+
+    createOrder.mutate(payload, {
+      onSuccess: (created) => {
+        attempt.current = { key, created };
+        startPayment(created);
       },
-      {
-        onSuccess: (created) => {
-          if (!created.coupon_reason) {
-            openPayment(created);
-            return;
-          }
-          // The coupon ran out between the preview and now, so the price went up.
-          Alert.alert(
-            'Coupon not applied',
-            `${created.coupon_reason}\n\nYou'll be charged ${formatPrice(created.amount)}.`,
-            [
-              { text: 'Cancel', style: 'cancel', onPress: () => void totals.preview.refetch() },
-              { text: 'Continue', onPress: () => openPayment(created) },
-            ],
-          );
-        },
-        onError: (error) => Alert.alert("Couldn't place your order", error.message || 'Please try again.'),
+      onError: (error) => {
+        // Usually stock or a product that changed since the cart was loaded.
+        refetchCart();
+        Alert.alert("Couldn't place your order", error.message || 'Please try again.');
       },
-    );
+    });
   };
 
   const paymentStopped = (reason: string) => {
     if (holdScreen.current) return;
     setPayOrder(null);
-    setNotCompleted(reason);
+    setNotCompleted(`${reason} If money left your account, check My orders before paying again.`);
     scrollRef.current?.scrollTo({ y: 0 });
   };
 
   if (paid) {
     return (
       <ConfirmingPayment
-        failed={verifyOrder.isError}
-        onOrders={() => {
-          holdScreen.current = false;
-          navigation.replace('MyOrders');
-        }}
+        error={verifyOrder.error}
+        onOrders={() => leave({ name: 'MyOrders' })}
         onRetry={() => confirmPayment(paid)}
         paymentId={paid.razorpay_payment_id}
       />
     );
   }
-  if (purchasableItems(cart).length === 0) {
+  // Not while paying: this would take the payment window away.
+  if (totals.items.length === 0 && !payOrder) {
     return (
       <ShopState
         action="Shop products"
@@ -341,11 +394,7 @@ function Checkout({ cart, saved }: { cart: ProductCartResponse; saved: AddressFo
 
       <RazorpayCheckout
         description="Product Order"
-        onDismiss={() =>
-          paymentStopped(
-            'Your cart and address are still here. If money left your account, check My orders before paying again.',
-          )
-        }
+        onDismiss={() => paymentStopped('Your cart and address are still here.')}
         onError={paymentStopped}
         onSuccess={confirmPayment}
         order={payOrder}
@@ -358,17 +407,17 @@ function Checkout({ cart, saved }: { cart: ProductCartResponse; saved: AddressFo
 
 /** Between the charge and the confirmed order. The webhook also confirms it if this never does. */
 function ConfirmingPayment({
-  failed,
+  error,
   paymentId,
   onRetry,
   onOrders,
 }: {
-  failed: boolean;
+  error: Error | null;
   paymentId: string;
   onRetry: () => void;
   onOrders: () => void;
 }) {
-  if (!failed) {
+  if (!error) {
     return (
       <View style={styles.confirming}>
         <ActivityIndicator color={c.accent} size="large" />
@@ -379,17 +428,21 @@ function ConfirmingPayment({
       </View>
     );
   }
+  // The order was cancelled before the money arrived: retrying can't change that.
+  const cancelled = error instanceof ApiError && error.status === 409;
   return (
     <View style={styles.confirming}>
       <Text style={styles.confirmingTitle}>We got your payment</Text>
       <Text style={styles.confirmingText}>
-        But we couldn’t finish your order yet. You won’t be charged again: tap Confirm order to try once more.
+        {cancelled
+          ? error.message
+          : 'But we couldn’t finish your order yet. You won’t be charged again: tap Confirm order to try once more.'}
       </Text>
       <Text selectable style={styles.confirmingText}>
         Payment ID: {paymentId}
       </Text>
       <View style={styles.confirmingActions}>
-        <ShopButton label="Confirm order" onPress={onRetry} />
+        {cancelled ? null : <ShopButton label="Confirm order" onPress={onRetry} />}
         <ShopButton label="Check my orders" onPress={onOrders} secondary />
       </View>
     </View>

@@ -60,7 +60,7 @@ export function OrderPlacedScreen() {
           <View style={styles.actions}>
             <ShopButton
               label={note ? 'View order' : 'Track order'}
-              onPress={() => navigation.navigate('OrderDetail', { orderId, orderNumber: order.order_number })}
+              onPress={() => navigation.navigate('OrderDetail', { orderId })}
             />
             <ShopButton
               label="Continue shopping"

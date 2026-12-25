@@ -1,8 +1,9 @@
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { env } from '@/app/config/env';
 import type { RazorpayOrder } from '@/services/api/hooks/useBookingAPI';
 
 export interface RazorpaySuccess {
@@ -57,6 +58,10 @@ function buildHtml(order: RazorpayOrder, prefill: Props['prefill'], description:
       contact: prefill?.contact ?? '',
     },
     theme: { color: '#F89E07' },
+    // Bank pages need a pop-up, which a WebView can't show, so Razorpay refuses
+    // netbanking unless it has somewhere to come back to after opening the bank
+    // in this window. That page posts the result to `handleMessage`.
+    callback_url: `${env.apiBaseUrl}/api/v1/payments/app-callback`,
   };
 
   return `<!DOCTYPE html>
@@ -134,6 +139,13 @@ export function RazorpayCheckout({ visible, order, prefill, description = 'Salon
             originWhitelist={['*']}
             source={{ html: buildHtml(order, prefill, description), baseUrl: 'https://checkout.razorpay.com' }}
             onMessage={handleMessage}
+            // Razorpay opens UPI apps with window.open("gpay://..."). Unhandled,
+            // Android gives that link to a WebView nobody can see.
+            onOpenWindow={({ nativeEvent }) => {
+              Linking.openURL(nativeEvent.targetUrl).catch(() =>
+                Alert.alert("Couldn't open that app", 'Check that it is installed, or choose another way to pay.'),
+              );
+            }}
             // Without these, a WebView that fails to render leaves the spinner
             // below on screen with no explanation (audit M-12).
             onError={() => onError("Couldn't open the payment screen. Please try again.")}

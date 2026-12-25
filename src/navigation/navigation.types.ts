@@ -118,7 +118,6 @@ export type ClientStackParamList = {
   OrderDetail: {
     orderId: string;
     // Shown in the header while the order loads.
-    orderNumber?: string;
   };
   Offers: undefined;
   // In-app notification inbox (home bell, and taps whose target this build doesn't know).

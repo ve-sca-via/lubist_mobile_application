@@ -226,7 +226,7 @@ function CartLine({
               <Pressable
                 accessibilityLabel={last ? `Remove ${name} from cart` : `One less ${name}`}
                 disabled={busy}
-                onPress={() => (last ? onRemove() : onQuantity(item.quantity - 1))}
+                onPress={() => (last ? onRemove() : onQuantity(Math.min(item.quantity - 1, stock)))}
                 style={styles.step}
               >
                 <Ionicons color={c.ink} name={last ? 'trash-outline' : 'remove'} size={16} />
